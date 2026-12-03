@@ -113,7 +113,7 @@ const PIE_SCALE=1.2;
 const SLIDE_A=1.2*PIE_SCALE, R=1*PIE_SCALE, PITCH=0.30*PIE_SCALE, PLATE_Y=0.10, PLATE_R=1.5*PIE_SCALE;
 const GRAV=68, FIXED_DT=1/120, HOVER_H=1.75*PIE_SCALE;
 const STACK=PITCH*1.06, DISC=R*1.86, SUPPORT_R=R*1.04;
-const SPEED_STEP_SEC=10, BASE_SLIDE_SPEED=7.2, SLIDE_SPEED_INC=0.5, MAX_SLIDE_SPEED=18.0;
+const SPEED_STEP_SEC=10, BASE_SLIDE_SPEED=5.0, SLIDE_SPEED_INC=0.35, MAX_SLIDE_SPEED=12.6;
 const TYPES=[
   {n:'Bánh bí ngô',fill:0xe58a2b},{n:'Bánh táo',fill:0xc77a2e},{n:'Bánh việt quất',fill:0x5a3fb0},
   {n:'Bánh pecan',fill:0x8a5522},{n:'Bánh chanh',fill:0xf3dc6a},{n:'Bánh sô-cô-la',fill:0x4a2a1c},
@@ -681,8 +681,8 @@ function newLevel(type,cx,cz){return {c:new V2(cx,cz),type,tilt:new V2(),tv:new 
 function getDiffTier(){return Math.floor(Math.max(0,tower.length-1)/5);}
 function calcSlideSpeed(){
   const lv=Math.max(0,tower.length-1),dtier=getDiffTier();
-  /* tốc độ khởi đầu x3 và tăng mạnh theo từng mốc 5 bậc + mốc 10 giây */
-  return Math.min(MAX_SLIDE_SPEED,BASE_SLIDE_SPEED+lv*.25+dtier*2.2+speedTier*SLIDE_SPEED_INC);
+  /* tốc độ giảm 30% so với trước, vẫn tăng dần theo từng mốc 5 bậc + mốc 10 giây */
+  return Math.min(MAX_SLIDE_SPEED,BASE_SLIDE_SPEED+lv*.175+dtier*1.55+speedTier*SLIDE_SPEED_INC);
 }
 function updateSpeedBadge(bump){
   if(!elSpd)return;
@@ -739,12 +739,12 @@ function spawnHover(){
 /* ---------- cân bằng & bố cục tháp ---------- */
 function computeMargins(){
   const n=tower.length;let sx=0,sz=0;mmin=1;
-  /* độ nhạy cân bằng siết chặt hơn theo từng mốc 5 tầng */
-  const effR=R*Math.max(.65,1-getDiffTier()*.12);
+  /* dùng đúng bán kính tiếp xúc vật lý của bánh & đĩa, không thu nhỏ ảo theo cấp độ khó */
+  const contactR=R*.94,plateR=PLATE_R*.92;
   for(let i=n-1;i>=0;i--){
     sx+=tower[i].c.x;sz+=tower[i].c.y;const cnt=n-i,px=sx/cnt,pz=sz/cnt,L=tower[i];let m,bx,bz;
-    if(i===0){bx=0;bz=0;const dp=Math.hypot(px,pz)/(PLATE_R*.9),dc=Math.hypot(px-L.c.x,pz-L.c.y)/effR;m=1-Math.max(dp,dc);}
-    else{const b=tower[i-1].c;bx=b.x;bz=b.y;const a=Math.hypot(px-bx,pz-bz)/effR,c2=Math.hypot(px-L.c.x,pz-L.c.y)/effR;m=1-Math.max(a,c2);}
+    if(i===0){bx=0;bz=0;const dp=Math.hypot(px,pz)/plateR,dc=Math.hypot(px-L.c.x,pz-L.c.y)/contactR;m=1-Math.max(dp,dc);}
+    else{const b=tower[i-1].c;bx=b.x;bz=b.y;const a=Math.hypot(px-bx,pz-bz)/contactR,c2=Math.hypot(px-L.c.x,pz-L.c.y)/contactR;m=1-Math.max(a,c2);}
     L.p.set(px,pz);L.margin=m;
     if(i>0){
       const over=clamp(((1-m)-.38)/.62,0,1),dx=px-bx,dz=pz-bz,dl=Math.hypot(dx,dz)||1;
@@ -778,16 +778,16 @@ function layoutTower(dt){
 function updateTower(dt){
   const n=tower.length;if(!n)return;
   const sMag=Math.hypot(S.x,S.y);
-  /* độ cứng giảm liên tục khi gần mép hoặc biên độ lắc lớn, tạo diễn biến nghiêng tăng dần trước khi đổ */
-  const stab=clamp(mmin*2.4,0.04,1)*clamp(1-Math.max(0,sMag-1.4)/1.6,0.05,1);
-  const stiff=16*stab/(1+n*.018);
-  const damp=mmin<.08?-.4:(sMag>2.0?.35:2.1);
+  /* độ cứng giữ ổn định khi còn trong vùng đỡ; chỉ mất ổn định khi thực sự sát mép hoặc lắc quá lớn */
+  const stab=clamp(mmin*2.6,0.08,1)*clamp(1-Math.max(0,sMag-1.7)/1.6,0.12,1);
+  const stiff=16*stab/(1+n*.016);
+  const damp=mmin<.05?-.15:(sMag>2.2?.6:2.2);
   Sv.x+=(-stiff*S.x-damp*Sv.x)*dt;Sv.y+=(-stiff*S.y-damp*Sv.y)*dt;
   S.x+=Sv.x*dt;S.y+=Sv.y*dt;
   /* ngừng rung siêu nhỏ khi đã ổn định */
   if(mmin>.15&&sMag<1e-4&&Math.hypot(Sv.x,Sv.y)<1e-4){S.set(0,0);Sv.set(0,0);}
   layoutTower(dt);
-  if(state!=='over'&&n>3&&sMag>2.6){
+  if(state!=='over'&&n>3&&sMag>2.9){
     let j=1,mm=9;for(let i=1;i<n;i++)if(tower[i].margin<mm){mm=tower[i].margin;j=i;}
     const dl=sMag||1;collapse(j,new V2(S.x/dl,S.y/dl),true);
   }
@@ -1034,7 +1034,7 @@ function land(vy){
   L.inner.scale.y=1;L.group.rotation.set(0,0,0);L.sq=-.14;L.sqv=0;
   for(let k=1;k<7&&tower.length-1-k>=0;k++){const T=tower[tower.length-1-k];T.sq=Math.min(T.sq,-.05*Math.pow(.5,k));}
   tableKick(.4+v*.4+dn*.25);puff(gp.x,gp.y,gp.z,4+Math.floor(dn*6),.8*PIE_SCALE);
-  {const dtier=getDiffTier(),amp=1.55*(1+dtier*.75+tower.length*.035);Sv.x+=(dx/R)*amp;Sv.y+=(dz/R)*amp;}
+  {const dtier=getDiffTier(),amp=1.15*(1+Math.min(1.0,dtier*.25)+tower.length*.02);Sv.x+=(dx/R)*amp;Sv.y+=(dz/R)*amp;}
   let j=-1;for(let i=0;i<tower.length;i++){if(tower[i].margin<=0){j=i;break;}}
   if(j>=0){
     const t=tower[j],base=j>0?tower[j-1].c:new V2(0,0),ddx=t.p.x-base.x,ddz=t.p.y-base.y,dl=Math.hypot(ddx,ddz)||1;
