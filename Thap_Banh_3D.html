@@ -111,9 +111,9 @@ const easeOutBack=k=>{const c=1.70158;return 1+(c+1)*Math.pow(k-1,3)+c*Math.pow(
 /* ---------- hằng số ---------- */
 const PIE_SCALE=1.2;
 const SLIDE_A=1.2*PIE_SCALE, R=1*PIE_SCALE, PITCH=0.30*PIE_SCALE, PLATE_Y=0.10, PLATE_R=1.5*PIE_SCALE;
-const GRAV=42, FIXED_DT=1/120, HOVER_H=1.95*PIE_SCALE;
+const GRAV=68, FIXED_DT=1/120, HOVER_H=1.75*PIE_SCALE;
 const STACK=PITCH*1.06, DISC=R*1.86, SUPPORT_R=R*1.04;
-const SPEED_STEP_SEC=10, BASE_SLIDE_SPEED=2.4, SLIDE_SPEED_INC=0.24, MAX_SLIDE_SPEED=5.2;
+const SPEED_STEP_SEC=10, BASE_SLIDE_SPEED=3.1, SLIDE_SPEED_INC=0.32, MAX_SLIDE_SPEED=7.6;
 const TYPES=[
   {n:'Bánh bí ngô',fill:0xe58a2b},{n:'Bánh táo',fill:0xc77a2e},{n:'Bánh việt quất',fill:0x5a3fb0},
   {n:'Bánh pecan',fill:0x8a5522},{n:'Bánh chanh',fill:0xf3dc6a},{n:'Bánh sô-cô-la',fill:0x4a2a1c},
@@ -678,9 +678,16 @@ function pickType(){let t;do{t=Math.floor(Math.random()*TYPES.length);}while(t==
 
 function newLevel(type,cx,cz){return {c:new V2(cx,cz),type,tilt:new V2(),tv:new V2(),tgt:new V2(),p:new V2(),margin:1,sq:0,sqv:0};}
 
+function getDiffTier(){return Math.floor(Math.max(0,tower.length-1)/5);}
+function calcSlideSpeed(){
+  const lv=Math.max(0,tower.length-1),dtier=getDiffTier();
+  /* nâng tốc ngay từ 5 bậc đầu và nhảy bậc mạnh mỗi 5 tầng, kết hợp mốc 10 giây */
+  return Math.min(MAX_SLIDE_SPEED,BASE_SLIDE_SPEED+lv*.14+dtier*.65+speedTier*SLIDE_SPEED_INC);
+}
 function updateSpeedBadge(bump){
   if(!elSpd)return;
-  elSpd.textContent='Tốc độ Cấp '+(speedTier+1);
+  const dtier=getDiffTier(),mult=Math.pow(2,dtier);
+  elSpd.textContent=(dtier>0?'Khó x'+mult+' • ':'')+'Tốc độ Cấp '+(speedTier+dtier+1);
   if(state==='hover'||state==='drop'||state==='settle')elSpd.classList.add('on');
   else elSpd.classList.remove('on');
   if(bump){elSpd.classList.add('bump');setTimeout(()=>elSpd.classList.remove('bump'),450);}
@@ -689,13 +696,13 @@ function checkSpeedProgression(){
   const nextTier=Math.floor(playElapsed/SPEED_STEP_SEC);
   if(nextTier>speedTier){
     speedTier=nextTier;
-    const nextSpd=Math.min(MAX_SLIDE_SPEED,BASE_SLIDE_SPEED+speedTier*SLIDE_SPEED_INC);
+    const nextSpd=calcSlideSpeed();
     if(nextSpd>slide.speed+1e-6){
       slide.speed=nextSpd;
       updateSpeedBadge(true);
       if(tower.length){
         const tp=tower[tower.length-1].group.position;
-        popup(new V3(tp.x,tp.y+1.6*PIE_SCALE,tp.z),'Tăng tốc!','CẤP '+(speedTier+1),'');
+        popup(new V3(tp.x,tp.y+1.6*PIE_SCALE,tp.z),'Tăng tốc!','CẤP '+(speedTier+getDiffTier()+1),'');
       }
     }else{
       updateSpeedBadge(false);
@@ -725,17 +732,19 @@ function spawnHover(){
   const t=pickType(),p=makePie(t);p.s=0;cur=p;scene.add(p.group);p.vy=0;p.vx=0;p.vz=0;
   p.group.scale.setScalar(.01);
   const top=tower[tower.length-1];p.group.position.copy(top.group.position);p.group.position.y+=PITCH+HOVER_H;
-  slide.speed=Math.min(MAX_SLIDE_SPEED,BASE_SLIDE_SPEED+speedTier*SLIDE_SPEED_INC);
+  slide.speed=calcSlideSpeed();
   slide.phase=Math.random()<.5?0:Math.PI;
 }
 
 /* ---------- cân bằng & bố cục tháp ---------- */
 function computeMargins(){
   const n=tower.length;let sx=0,sz=0;mmin=1;
+  /* độ nhạy cân bằng siết chặt hơn theo từng mốc 5 tầng */
+  const effR=R*Math.max(.72,1-getDiffTier()*.09);
   for(let i=n-1;i>=0;i--){
     sx+=tower[i].c.x;sz+=tower[i].c.y;const cnt=n-i,px=sx/cnt,pz=sz/cnt,L=tower[i];let m,bx,bz;
-    if(i===0){bx=0;bz=0;const dp=Math.hypot(px,pz)/(PLATE_R*.9),dc=Math.hypot(px-L.c.x,pz-L.c.y)/R;m=1-Math.max(dp,dc);}
-    else{const b=tower[i-1].c;bx=b.x;bz=b.y;const a=Math.hypot(px-bx,pz-bz)/R,c2=Math.hypot(px-L.c.x,pz-L.c.y)/R;m=1-Math.max(a,c2);}
+    if(i===0){bx=0;bz=0;const dp=Math.hypot(px,pz)/(PLATE_R*.9),dc=Math.hypot(px-L.c.x,pz-L.c.y)/effR;m=1-Math.max(dp,dc);}
+    else{const b=tower[i-1].c;bx=b.x;bz=b.y;const a=Math.hypot(px-bx,pz-bz)/effR,c2=Math.hypot(px-L.c.x,pz-L.c.y)/effR;m=1-Math.max(a,c2);}
     L.p.set(px,pz);L.margin=m;
     if(i>0){
       const over=clamp(((1-m)-.38)/.62,0,1),dx=px-bx,dz=pz-bz,dl=Math.hypot(dx,dz)||1;
@@ -1025,7 +1034,7 @@ function land(vy){
   L.inner.scale.y=1;L.group.rotation.set(0,0,0);L.sq=-.14;L.sqv=0;
   for(let k=1;k<7&&tower.length-1-k>=0;k++){const T=tower[tower.length-1-k];T.sq=Math.min(T.sq,-.05*Math.pow(.5,k));}
   tableKick(.4+v*.4+dn*.25);puff(gp.x,gp.y,gp.z,4+Math.floor(dn*6),.8*PIE_SCALE);
-  {const amp=1.2*(1+tower.length*.022);Sv.x+=(dx/R)*amp;Sv.y+=(dz/R)*amp;}
+  {const dtier=getDiffTier(),amp=1.45*(1+dtier*.55+tower.length*.03);Sv.x+=(dx/R)*amp;Sv.y+=(dz/R)*amp;}
   let j=-1;for(let i=0;i<tower.length;i++){if(tower[i].margin<=0){j=i;break;}}
   if(j>=0){
     const t=tower[j],base=j>0?tower[j-1].c:new V2(0,0),ddx=t.p.x-base.x,ddz=t.p.y-base.y,dl=Math.hypot(ddx,ddz)||1;
@@ -1042,7 +1051,12 @@ function land(vy){
   elSub.textContent='TẦNG '+tower.length;
   if(combo>1){elCombo.textContent='HOÀN HẢO x'+combo;elCombo.style.opacity=1;}else elCombo.style.opacity=0;
   popup(new V3(gp.x,gp.y+.8*PIE_SCALE,gp.z),'+'+pts,sub||TYPES[L.type].n,cls);
-  state='settle';settleT=.36;
+  if(tower.length>1&&(tower.length-1)%5===0){
+    const mult=Math.pow(2,getDiffTier());
+    updateSpeedBadge(true);
+    popup(new V3(gp.x,gp.y+1.7*PIE_SCALE,gp.z),'ĐỘ KHÓ x'+mult+'!','TỐC ĐỘ TĂNG MẠNH','close');
+  }
+  state='settle';settleT=.24;
 }
 const topples=[];
 function recalcToppleInertia(T){
@@ -1212,12 +1226,16 @@ addEventListener('resize',resize);resize();
 function stepPhysics(dt){
   if((state==='hover'||state==='menu')&&cur){
     const top=tower[tower.length-1],tp=top.group.position;
-    if(!window.__freeze)slide.phase+=slide.speed*dt;
+    if(!window.__freeze){
+      const dtier=getDiffTier();
+      const rhythm=dtier>0?1+Math.min(.32,dtier*.11)*Math.sin(slide.phase*2):1;
+      slide.phase+=slide.speed*rhythm*dt;
+    }
     const off=Math.sin(slide.phase)*SLIDE_A,gp=cur.group.position,rx=Math.cos(AZ0),rz=-Math.sin(AZ0);
     gp.x=tp.x+rx*off;gp.z=tp.z+rz*off;
     gp.y=tp.y+PITCH+HOVER_H+Math.sin(time*3)*.04;
-    cur.s=Math.min(1,cur.s+dt*4);cur.group.scale.setScalar(Math.max(.01,easeOutBack(cur.s)));
-    {const lean=clamp(-Math.cos(slide.phase)*slide.speed*.006,-.05,.05);cur.group.rotation.set(-rz*lean,0,-rx*lean);}
+    cur.s=Math.min(1,cur.s+dt*5.5);cur.group.scale.setScalar(Math.max(.01,easeOutBack(cur.s)));
+    {const lean=clamp(-Math.cos(slide.phase)*slide.speed*.006,-.06,.06);cur.group.rotation.set(-rz*lean,0,-rx*lean);}
   }
   if(state==='drop'&&cur)updateDrop(dt);
   if(state==='settle'){settleT-=dt;if(settleT<=0){state='hover';spawnHover();}}
