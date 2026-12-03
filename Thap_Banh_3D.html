@@ -19,9 +19,6 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #spd.bump{transform:scale(1.16);color:#fff08a;border-color:rgba(255,230,120,.75)}
 #lbBtn{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:66px;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,200,120,.5);background:rgba(40,18,6,.55);color:#ffe3a3;font-size:20px;pointer-events:auto;cursor:pointer}
 #mute{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,200,120,.5);background:rgba(40,18,6,.55);color:#ffe3a3;font-size:20px;pointer-events:auto;cursor:pointer}
-#drop{white-space:nowrap;position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:14px 48px;border:0;border-radius:999px;font:800 24px 'Baloo 2',system-ui,sans-serif;letter-spacing:.06em;color:#5e2b0a;background:linear-gradient(180deg,#fff0c2 0%,#ffcb6b 55%,#ec9938 100%);box-shadow:0 5px 0 #9d5316,0 12px 28px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.65);pointer-events:auto;cursor:pointer;opacity:.96;transition:transform .07s,opacity .2s,box-shadow .07s}
-#drop.off{opacity:0;pointer-events:none;transform:translateX(-50%) translateY(14px)}
-#drop.press,#drop:active{transform:translateX(-50%) translateY(4px);box-shadow:0 1px 0 #9d5316,0 4px 14px rgba(0,0,0,.45)}
 .panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(32,14,4,.52),rgba(14,6,2,.82));z-index:5;transition:opacity .35s}
 .panel.hide{opacity:0;pointer-events:none}
 .card{width:min(88vw,380px);text-align:center;padding:26px 24px 24px;border-radius:26px;background:linear-gradient(160deg,rgba(88,42,14,.94),rgba(44,18,7,.95));border:2px solid rgba(255,204,118,.4);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 40px rgba(255,170,60,.12)}
@@ -52,7 +49,7 @@ button.go:active{transform:translateY(3px);box-shadow:0 2px 0 #9d5316}
 .myname{margin-top:12px;font-size:16px;color:#f3d3a4}.myname b{color:#fff08a}
 button.ghost{margin-top:10px;padding:8px 24px;border-radius:999px;border:2px solid rgba(255,200,120,.5);background:transparent;color:#ffe3a3;font:700 17px 'Baloo 2',system-ui,sans-serif;cursor:pointer}
 #nogl{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px}
-@media (max-height:560px){#score{font-size:44px}#sub{top:60px}#combo{top:84px}#drop{padding:10px 36px;font-size:20px;bottom:14px}}
+@media (max-height:560px){#score{font-size:44px}#sub{top:60px}#combo{top:84px}}
 </style>
 </head>
 <body>
@@ -64,14 +61,13 @@ button.ghost{margin-top:10px;padding:8px 24px;border-radius:999px;border:2px sol
   <div id="combo"></div>
   <button id="lbBtn" class="ui" aria-label="Bảng xếp hạng">🏆</button>
   <button id="mute" class="ui" aria-label="Âm thanh">🔊</button>
-  <button id="drop" class="ui off" aria-label="Thả bánh">THẢ BÁNH</button>
 </div>
 <div id="pops"></div>
 <div id="menu" class="panel ui">
   <div class="card">
     <h1>THÁP BÁNH</h1>
     <p>Thả từng chiếc bánh nướng thơm lừng lên chồng sao cho thật cân. Bánh lệch sẽ làm tháp nghiêng, lắc rồi đổ. Xếp càng cao, bạn càng vươn lên bầu trời đêm ấm áp ánh đèn lồng.</p>
-    <p>Nhấn nút <b>THẢ BÁNH</b>, chạm màn hình hoặc bấm <b>Space</b>.<br>Thả chuẩn tâm nhận chuỗi <b>HOÀN HẢO</b>, sát mép vẫn trụ được nhận thưởng <b>SUÝT ĐỔ</b>!</p>
+    <p><b>Chạm màn hình</b>, click chuột hoặc bấm <b>Space</b> để thả.<br>Thả chuẩn tâm nhận chuỗi <b>HOÀN HẢO</b>, sát mép vẫn trụ được nhận thưởng <b>SUÝT ĐỔ</b>!</p>
     <div class="myname">Tên của bạn: <b class="mynameV">…</b></div>
     <button class="go" id="play">CHƠI</button><br>
     <button class="ghost lbOpen">🏆 Bảng xếp hạng</button>
@@ -114,7 +110,7 @@ const easeOutBack=k=>{const c=1.70158;return 1+(c+1)*Math.pow(k-1,3)+c*Math.pow(
 /* ---------- hằng số ---------- */
 const PIE_SCALE=1.2, AZ0=Math.PI/4;
 const SLIDE_A=1.2*PIE_SCALE, R=1*PIE_SCALE, PITCH=0.30*PIE_SCALE, PLATE_Y=0.10, PLATE_R=1.5*PIE_SCALE;
-const GRAV=68, FIXED_DT=1/120, HOVER_H=1.75*PIE_SCALE;
+const GRAV=96, DROP_GRAV=240, FIXED_DT=1/120, HOVER_H=1.75*PIE_SCALE;
 const STACK=PITCH*1.06, DISC=R*1.86, SUPPORT_R=R*1.04;
 const SPEED_STEP_SEC=10, BASE_SLIDE_SPEED=5.0, SLIDE_SPEED_INC=0.35, MAX_SLIDE_SPEED=12.6;
 const TYPES=[
@@ -493,13 +489,6 @@ const sideLights=[];
     }
   }
 })();
-/* vòng bóng đổ & dẫn hướng căn tâm phía dưới bánh đang trượt */
-const dropGuide=new THREE.Group();
-const guideShadow=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({map:glowTex,color:0x120601,transparent:true,opacity:.42,depthWrite:false}));
-guideShadow.rotation.x=-Math.PI/2;
-const guideRing=new THREE.Mesh(new THREE.RingGeometry(.86,.95,48),new THREE.MeshBasicMaterial({color:0xffe49e,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}));
-guideRing.rotation.x=-Math.PI/2;guideRing.position.y=.004;
-dropGuide.add(guideShadow,guideRing);dropGuide.visible=false;scene.add(dropGuide);
 
 function cafeUpdate(dt,h){
   let i=0;while(i<STG.length-2&&h>STG[i+1][0])i++;const a=STG[i],b=STG[i+1],k=clamp((h-a[0])/(b[0]-a[0]),0,1);
@@ -803,7 +792,7 @@ const sfx={
 
 /* ---------- trạng thái game ---------- */
 const $=id=>document.getElementById(id);
-const elScore=$('score'),elSub=$('sub'),elCombo=$('combo'),elBest=$('bestv'),elSpd=$('spd'),elPops=$('pops'),elDrop=$('drop');
+const elScore=$('score'),elSub=$('sub'),elCombo=$('combo'),elBest=$('bestv'),elSpd=$('spd'),elPops=$('pops');
 let hitStop=0,state='menu',score=0,best=0,combo=0,time=0,ts=1,slowT=0,shake=0,overTimer=0,settleT=0;
 let peak=1,physAcc=0,playElapsed=0,speedTier=0,paused=false;
 elBest.textContent=best;
@@ -1128,18 +1117,17 @@ function popup(v3,txt,sub,cls){
 /* ---------- thả & chạm bánh ---------- */
 function drop(){
   if(state!=='hover'||!cur||cur.s<.6)return;
-  state='drop';cur.vy=0;
+  state='drop';cur.vy=-12;
   /* lưu vận tốc ngang tức thời tại lúc thả để tính xung lực khi va mép */
   const sv=Math.cos(slide.phase)*SLIDE_A*slide.speed;
   cur.relVx=Math.cos(AZ0)*sv;cur.relVz=-Math.sin(AZ0)*sv;
   sfx.whoosh();
-  elDrop.classList.add('press');setTimeout(()=>elDrop.classList.remove('press'),120);
 }
 function updateDrop(dt){
   const gp=cur.group.position;
-  cur.vy-=GRAV*dt;gp.y+=cur.vy*dt;
-  cur.inner.scale.y=1+Math.min(.055,-cur.vy*.0024);
-  cur.group.rotation.x*=Math.exp(-14*dt);cur.group.rotation.z*=Math.exp(-14*dt);
+  cur.vy-=DROP_GRAV*dt;gp.y+=cur.vy*dt;
+  cur.inner.scale.y=1+Math.min(.08,-cur.vy*.0024);
+  cur.group.rotation.x*=Math.exp(-16*dt);cur.group.rotation.z*=Math.exp(-16*dt);
   const top=tower[tower.length-1],cy=top.group.position.y+top.pitch;
   if(gp.y<=cy){
     const tp=top.group.position,dx=gp.x-tp.x,dz=gp.z-tp.z,d=Math.hypot(dx,dz);
@@ -1154,18 +1142,18 @@ function updateDrop(dt){
 function land(vy){
   const top=tower[tower.length-1],tp=top.group.position;
   const gp=cur.group.position,dx=gp.x-tp.x,dz=gp.z-tp.z,d=Math.hypot(dx,dz),dn=d/top.rad;
-  const fill=TYPES[cur.type].fill,ang=Math.atan2(dz,dx),v=clamp(vy/14,.25,1.3);
+  const fill=TYPES[cur.type].fill,ang=Math.atan2(dz,dx),v=clamp(vy/18,.45,1.7);
   if(dn>1.02){
     /* chạm mép ngoài vùng đỡ: không ép dính lên tháp, trượt lật khỏi mép & truyền xung lực vào tháp */
     const nx=dx/(d||1),nz=dz/(d||1),over=clamp((dn-1.02)/.9,0,1);
-    impactBurst(gp.x,gp.y,gp.z,fill,vy*.45,dn,ang,false);
-    sfx.land(v*.8,dn);shake=Math.max(shake,.14+.1*v);tableKick(.35+v*.3);
-    top.sq=Math.min(top.sq,-.08*(1-over*.5));
+    impactBurst(gp.x,gp.y,gp.z,fill,vy*.55,dn,ang,true);
+    sfx.land(v*.85,dn);shake=Math.max(shake,.22+.12*v);tableKick(.45+v*.35);
+    top.sq=Math.min(top.sq,-.12*(1-over*.5));
     const amp=1.1*(1+tower.length*.02)*(1-over*.45);
     Sv.x+=nx*R*amp*.85;Sv.y+=nz*R*amp*.85;
-    const outSpd=1.6+vy*(.14+.16*(1-over));
-    const bvel=new V3(nx*outSpd+cur.relVx*.2,Math.max(.35,vy*.12*(1-over)),nz*outSpd+cur.relVz*.2);
-    const bw=new V3(nz*(3.2+vy*.22),rand(-.4,.4),-nx*(3.2+vy*.22));
+    const outSpd=1.8+vy*(.14+.16*(1-over));
+    const bvel=new V3(nx*outSpd+cur.relVx*.2,Math.max(.4,vy*.12*(1-over)),nz*outSpd+cur.relVz*.2);
+    const bw=new V3(nz*(3.5+vy*.22),rand(-.4,.4),-nx*(3.5+vy*.22));
     cur.inner.scale.y=1;
     addBody(cur.group,cur.type,bvel,bw);cur=null;
     gameOver(new V2(nx,nz),true);return;
@@ -1173,13 +1161,13 @@ function land(vy){
   const L=newLevel(cur.type,top.c.x+dx,top.c.y+dz);L.group=cur.group;L.inner=cur.inner;
   tower.push(L);cur=null;
   computeMargins();
-  impactBurst(gp.x,gp.y,gp.z,fill,vy*.55,dn,ang,false);
-  addOoze(L,fill,ang,.3+dn*.7+meltLv()*.6);
-  shake=Math.max(shake,.18+.14*v+dn*.12);
+  impactBurst(gp.x,gp.y,gp.z,fill,vy*.65,dn,ang,true);
+  addOoze(L,fill,ang,.45+dn*.75+meltLv()*.6);
+  shake=Math.max(shake,.28+.16*v+dn*.14);
   sfx.land(v,dn);
-  L.inner.scale.y=1;L.group.rotation.set(0,0,0);L.sq=-.18;L.sqv=0;
-  for(let k=1;k<7&&tower.length-1-k>=0;k++){const T=tower[tower.length-1-k];T.sq=Math.min(T.sq,-.065*Math.pow(.55,k));}
-  tableKick(.4+v*.4+dn*.25);puff(gp.x,gp.y,gp.z,4+Math.floor(dn*6),.8*PIE_SCALE);
+  L.inner.scale.y=1;L.group.rotation.set(0,0,0);L.sq=-.24;L.sqv=0;
+  for(let k=1;k<7&&tower.length-1-k>=0;k++){const T=tower[tower.length-1-k];T.sq=Math.min(T.sq,-.08*Math.pow(.55,k));}
+  tableKick(.6+v*.45+dn*.25);puff(gp.x,gp.y,gp.z,6+Math.floor(dn*6),.95*PIE_SCALE);
   {const dtier=getDiffTier(),amp=1.15*(1+Math.min(1.0,dtier*.25)+tower.length*.02);Sv.x+=(dx/R)*amp;Sv.y+=(dz/R)*amp;}
   let j=-1;for(let i=0;i<tower.length;i++){if(tower[i].margin<=0){j=i;break;}}
   if(j>=0){
@@ -1302,7 +1290,6 @@ function gameOver(dir,miss){
   state='over';overTimer=miss?1.4:1.9;slowT=.7;shake=Math.max(shake,.3);combo=0;elCombo.style.opacity=0;
   updateSpeedBadge(false);
   sfx.collapse();
-  elDrop.classList.add('off');
   if(cur){scene.remove(cur.group);cur=null;}
 }
 function showOver(){
@@ -1409,18 +1396,6 @@ function update(dtReal){
   physAcc=Math.min(physAcc+dt,.08);
   while(physAcc>=FIXED_DT){stepPhysics(FIXED_DT);physAcc-=FIXED_DT;}
   const nTop=tower.length?tower[tower.length-1].group.position.y:PLATE_Y;
-  /* cập nhật vòng bóng đổ & dẫn hướng căn tâm phía dưới bánh đang thả */
-  if((state==='hover'||state==='drop')&&cur&&tower.length){
-    const top=tower[tower.length-1],tp=top.group.position,gp=cur.group.position;
-    const dx=gp.x-tp.x,dz=gp.z-tp.z,dn=Math.hypot(dx,dz)/top.rad;
-    const gRad=R*TYPES[cur.type].rS;
-    dropGuide.visible=true;
-    dropGuide.position.set(gp.x,tp.y+top.pitch+.014,gp.z);
-    dropGuide.scale.setScalar(gRad);
-    guideRing.material.color.setHex(dn<.12?0xfff29a:(dn<=1.0?0xffcf7a:0xff6b45));
-    guideRing.material.opacity=dn<.12?.78:(dn<=1.0?.42:.52);
-    guideShadow.material.opacity=clamp(.44-(gp.y-(tp.y+top.pitch))*.09,.16,.44);
-  }else dropGuide.visible=false;
   updateMelt(dt);
   goo.update(dt);crumbs.update(dt);sparks.update(dt);updateRings(dt);updateDecals(dt);updateOoze(dt);
   if(state==='over'){overTimer-=dtReal;if(overTimer<=0&&$('over').classList.contains('hide'))showOver();}
@@ -1482,7 +1457,7 @@ function loop(now){
 /* ---------- điều khiển ---------- */
 function startGame(){
   ac();$('menu').classList.add('hide');$('over').classList.add('hide');$('lb').classList.add('hide');
-  resetGame();state='hover';updateSpeedBadge(false);elDrop.classList.remove('off');
+  resetGame();state='hover';updateSpeedBadge(false);
 }
 function openLB(){paused=true;renderLB();$('lb').classList.remove('hide');}
 function closeLB(){$('lb').classList.add('hide');paused=false;last=performance.now();}
@@ -1492,11 +1467,6 @@ document.querySelectorAll('.lbOpen').forEach(b=>b.addEventListener('click',e=>{e
 $('lbBtn').addEventListener('click',e=>{e.stopPropagation();openLB();});
 $('lbClose').addEventListener('click',e=>{e.stopPropagation();closeLB();});
 $('mute').addEventListener('click',e=>{e.stopPropagation();muted=!muted;$('mute').textContent=muted?'🔇':'🔊';if(!muted)ac();});
-elDrop.addEventListener('pointerdown',e=>{
-  e.preventDefault();e.stopPropagation();
-  if(paused)return;
-  if(state==='hover'){ac();drop();}
-});
 addEventListener('pointerdown',e=>{
   if(paused)return;
   if(e.button!==undefined&&e.button!==0)return;
@@ -1517,7 +1487,7 @@ addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{last=performance.now();qAcc=0;qN=0;});
 
 /* bắt đầu ở màn hình menu: có sẵn 1 bánh đang trượt để nhìn */
-resetGame();state='menu';updateSpeedBadge(false);elDrop.classList.add('off');
+resetGame();state='menu';updateSpeedBadge(false);
 window.__pie={get state(){return state;},get levels(){return tower.length;},get score(){return score;},get bodies(){return bodies.length;},drop,start:startGame,
   setPhase(p){slide.phase=p;},get ready(){return !!(cur&&cur.s>=1);},knock(i){const c=cupsPhys[i];const q=c.root.position,l=Math.hypot(q.x,q.z);knockCup(c,q.x/l,q.z/l,8);},get margin(){return mmin;},get S(){return S.length();},tower,
   get R(){return R;},get PIE_SCALE(){return PIE_SCALE;},get GRAV(){return GRAV;},get slideSpeed(){return slide.speed;},get speedTier(){return speedTier;},get playElapsed(){return playElapsed;},get paused(){return paused;},get pixelRatio(){return renderer.getPixelRatio();},
