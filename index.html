@@ -419,8 +419,8 @@ const sideBulbs=[];
 function cafeUpdate(dt,h,fx=0,fz=0){
   const lookY=h+1.05*PIE_SCALE;
   sky.position.copy(cam.position);stars.position.copy(cam.position);
-  /* tường gỗ cũ & báo dán cuộn vô cực đồng nhất theo độ cao bánh, không bao giờ lộ khung xám */
-  cafe.position.set(fx,lookY,fz);
+  /* tường gỗ cũ & báo dán cuộn vô cực đồng nhất theo độ cao bánh, luôn nằm phía sau tháp bánh 10 đơn vị */
+  cafe.position.set(Math.sin(wa)*10+fx,lookY,Math.cos(wa)*10+fz);
   wallTex.offset.y=lookY*(WALL_REP_Y/WALL_H);
   /* 2 bóng đèn sợi đốt luôn căn đối xứng 2 bên trong khung hình mọi thiết bị */
   const halfTan=Math.tan(fovBase*Math.PI/360);
