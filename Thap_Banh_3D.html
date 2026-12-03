@@ -113,7 +113,7 @@ const PIE_SCALE=1.2;
 const SLIDE_A=1.2*PIE_SCALE, R=1*PIE_SCALE, PITCH=0.30*PIE_SCALE, PLATE_Y=0.10, PLATE_R=1.5*PIE_SCALE;
 const GRAV=68, FIXED_DT=1/120, HOVER_H=1.75*PIE_SCALE;
 const STACK=PITCH*1.06, DISC=R*1.86, SUPPORT_R=R*1.04;
-const SPEED_STEP_SEC=10, BASE_SLIDE_SPEED=3.1, SLIDE_SPEED_INC=0.32, MAX_SLIDE_SPEED=7.6;
+const SPEED_STEP_SEC=10, BASE_SLIDE_SPEED=7.2, SLIDE_SPEED_INC=0.5, MAX_SLIDE_SPEED=18.0;
 const TYPES=[
   {n:'Bánh bí ngô',fill:0xe58a2b},{n:'Bánh táo',fill:0xc77a2e},{n:'Bánh việt quất',fill:0x5a3fb0},
   {n:'Bánh pecan',fill:0x8a5522},{n:'Bánh chanh',fill:0xf3dc6a},{n:'Bánh sô-cô-la',fill:0x4a2a1c},
@@ -681,12 +681,12 @@ function newLevel(type,cx,cz){return {c:new V2(cx,cz),type,tilt:new V2(),tv:new 
 function getDiffTier(){return Math.floor(Math.max(0,tower.length-1)/5);}
 function calcSlideSpeed(){
   const lv=Math.max(0,tower.length-1),dtier=getDiffTier();
-  /* nâng tốc ngay từ 5 bậc đầu và nhảy bậc mạnh mỗi 5 tầng, kết hợp mốc 10 giây */
-  return Math.min(MAX_SLIDE_SPEED,BASE_SLIDE_SPEED+lv*.14+dtier*.65+speedTier*SLIDE_SPEED_INC);
+  /* tốc độ khởi đầu x3 và tăng mạnh theo từng mốc 5 bậc + mốc 10 giây */
+  return Math.min(MAX_SLIDE_SPEED,BASE_SLIDE_SPEED+lv*.25+dtier*2.2+speedTier*SLIDE_SPEED_INC);
 }
 function updateSpeedBadge(bump){
   if(!elSpd)return;
-  const dtier=getDiffTier(),mult=Math.pow(2,dtier);
+  const dtier=getDiffTier(),mult=Math.pow(3,dtier);
   elSpd.textContent=(dtier>0?'Khó x'+mult+' • ':'')+'Tốc độ Cấp '+(speedTier+dtier+1);
   if(state==='hover'||state==='drop'||state==='settle')elSpd.classList.add('on');
   else elSpd.classList.remove('on');
@@ -740,7 +740,7 @@ function spawnHover(){
 function computeMargins(){
   const n=tower.length;let sx=0,sz=0;mmin=1;
   /* độ nhạy cân bằng siết chặt hơn theo từng mốc 5 tầng */
-  const effR=R*Math.max(.72,1-getDiffTier()*.09);
+  const effR=R*Math.max(.65,1-getDiffTier()*.12);
   for(let i=n-1;i>=0;i--){
     sx+=tower[i].c.x;sz+=tower[i].c.y;const cnt=n-i,px=sx/cnt,pz=sz/cnt,L=tower[i];let m,bx,bz;
     if(i===0){bx=0;bz=0;const dp=Math.hypot(px,pz)/(PLATE_R*.9),dc=Math.hypot(px-L.c.x,pz-L.c.y)/effR;m=1-Math.max(dp,dc);}
@@ -1034,7 +1034,7 @@ function land(vy){
   L.inner.scale.y=1;L.group.rotation.set(0,0,0);L.sq=-.14;L.sqv=0;
   for(let k=1;k<7&&tower.length-1-k>=0;k++){const T=tower[tower.length-1-k];T.sq=Math.min(T.sq,-.05*Math.pow(.5,k));}
   tableKick(.4+v*.4+dn*.25);puff(gp.x,gp.y,gp.z,4+Math.floor(dn*6),.8*PIE_SCALE);
-  {const dtier=getDiffTier(),amp=1.45*(1+dtier*.55+tower.length*.03);Sv.x+=(dx/R)*amp;Sv.y+=(dz/R)*amp;}
+  {const dtier=getDiffTier(),amp=1.55*(1+dtier*.75+tower.length*.035);Sv.x+=(dx/R)*amp;Sv.y+=(dz/R)*amp;}
   let j=-1;for(let i=0;i<tower.length;i++){if(tower[i].margin<=0){j=i;break;}}
   if(j>=0){
     const t=tower[j],base=j>0?tower[j-1].c:new V2(0,0),ddx=t.p.x-base.x,ddz=t.p.y-base.y,dl=Math.hypot(ddx,ddz)||1;
@@ -1052,7 +1052,7 @@ function land(vy){
   if(combo>1){elCombo.textContent='HOÀN HẢO x'+combo;elCombo.style.opacity=1;}else elCombo.style.opacity=0;
   popup(new V3(gp.x,gp.y+.8*PIE_SCALE,gp.z),'+'+pts,sub||TYPES[L.type].n,cls);
   if(tower.length>1&&(tower.length-1)%5===0){
-    const mult=Math.pow(2,getDiffTier());
+    const mult=Math.pow(3,getDiffTier());
     updateSpeedBadge(true);
     popup(new V3(gp.x,gp.y+1.7*PIE_SCALE,gp.z),'ĐỘ KHÓ x'+mult+'!','TỐC ĐỘ TĂNG MẠNH','close');
   }
@@ -1214,11 +1214,11 @@ function resize(){
   renderer.setPixelRatio(Math.min(pr,Math.sqrt(pxBudget/(Math.max(1,w*h)))));
   renderer.setSize(w,h,false);cam.aspect=asp;
   fovBase=asp<.85?50:(asp>1.75?36:38);cam.fov=fovBase;
-  /* đảm bảo cả chiều ngang (biên độ trượt + bán kính bánh) lẫn chiều dọc đều vừa khung hình */
+  /* giữ kích thước bánh nằm gọn và cân đối ở vùng giữa (1/3 trung tâm) trên mọi màn hình */
   const halfTan=Math.tan(fovBase*Math.PI/360);
-  const distH=(1.95*PIE_SCALE)/(halfTan*asp);
-  const distV=(2.55*PIE_SCALE)/halfTan;
-  baseDist=Math.max(6.2*PIE_SCALE,distH,distV);
+  const distW=(3.0*R)/(halfTan*asp);
+  const distV=(3.0*R)/halfTan;
+  baseDist=Math.max(6.2*PIE_SCALE,distW,distV);
   cam.updateProjectionMatrix();
 }
 addEventListener('resize',resize);resize();
@@ -1228,14 +1228,14 @@ function stepPhysics(dt){
     const top=tower[tower.length-1],tp=top.group.position;
     if(!window.__freeze){
       const dtier=getDiffTier();
-      const rhythm=dtier>0?1+Math.min(.32,dtier*.11)*Math.sin(slide.phase*2):1;
+      const rhythm=dtier>0?1+Math.min(.35,dtier*.12)*Math.sin(slide.phase*2):1;
       slide.phase+=slide.speed*rhythm*dt;
     }
     const off=Math.sin(slide.phase)*SLIDE_A,gp=cur.group.position,rx=Math.cos(AZ0),rz=-Math.sin(AZ0);
     gp.x=tp.x+rx*off;gp.z=tp.z+rz*off;
     gp.y=tp.y+PITCH+HOVER_H+Math.sin(time*3)*.04;
     cur.s=Math.min(1,cur.s+dt*5.5);cur.group.scale.setScalar(Math.max(.01,easeOutBack(cur.s)));
-    {const lean=clamp(-Math.cos(slide.phase)*slide.speed*.006,-.06,.06);cur.group.rotation.set(-rz*lean,0,-rx*lean);}
+    {const lean=clamp(-Math.cos(slide.phase)*slide.speed*.004,-.07,.07);cur.group.rotation.set(-rz*lean,0,-rx*lean);}
   }
   if(state==='drop'&&cur)updateDrop(dt);
   if(state==='settle'){settleT-=dt;if(settleT<=0){state='hover';spawnHover();}}
@@ -1263,7 +1263,7 @@ function update(dtReal){
   if(state==='menu'){az=AZ0+Math.sin(time*.35)*.55;}
   else az+=(AZ0-az)*(1-Math.exp(-2*dtReal));
   focus+=(ft-focus)*(1-Math.exp(-3.5*dtReal));zoom+=(zt-zoom)*(1-Math.exp(-2.2*dtReal));
-  const dist=baseDist*zoom,elev=.38,lookY=focus+1.25*PIE_SCALE;
+  const dist=baseDist*zoom,elev=.38,lookY=focus+1.05*PIE_SCALE;
   shake*=Math.exp(-7*dtReal);
   const sx=(Math.random()-.5)*shake,sy=(Math.random()-.5)*shake,sz=(Math.random()-.5)*shake;
   cam.position.set(Math.sin(az)*Math.cos(elev)*dist+sx,lookY+Math.sin(elev)*dist+sy,Math.cos(az)*Math.cos(elev)*dist+sz);
