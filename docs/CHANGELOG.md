@@ -4,6 +4,14 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Fixed Portrait Camera, 10% Smaller Ball & Collapsible Ball Picker] — 2026-12-04
+### Thay đổi
+- **Cố định hoàn toàn camera màn hình dọc (`js/render/renderer.js`)**: Gỡ bỏ cơ chế pan camera theo `phys.ball.x`/`y` ở chế độ Portrait; đặt `neededHalfW = COURT_HALF_W + 0.35`, `targetCamFov = 44`, `targetBaseCamY = 5.0`, `targetLookY = 3.2` giúp nhìn trọn toàn bộ sân, lưới và **cả hai nhân vật** cùng lúc mà không bao giờ bị mất nhân vật bên trái hay phải.
+- **Giảm tỷ lệ bóng 10% (`js/config.js`)**: Giảm `BALL_R` từ `0.88` xuống `0.79` (tự động thu gọn 10% cả mesh bóng, hào quang, bóng đổ, vệt đánh và hitbox chuẩn xác).
+- **Ẩn danh sách chọn bóng mặc định (`index.html`, `js/render/ui.js`)**: Gói `#ball-grid` vào `#ball-picker-panel` ẩn mặc định tương tự nhân vật và sân đấu, kèm thanh tóm tắt `#ball-summary`, nút `🎲 Ngẫu nhiên` và `🏐 Chọn bóng ▾` / `🏐 Ẩn bóng ▴`.
+
+---
+
 ## [Combo-Only Shake, Landscape Full-Height Camera & Default-Random Arena Picker] — 2026-12-04
 ### Thay đổi
 - **Giữ rung màn hình chỉ cho Combo (`js/render/renderer.js`)**: Gỡ bỏ hoàn toàn rung camera khi bóng chạm đất (`ground_score`) và chạm/đập thường (`ball_hit`) để loại bỏ cảm giác giật lag, nhức mắt; chỉ giữ hiệu ứng rung dứt khoát cho tuyệt chiêu **Combo** (`combo_hit`).

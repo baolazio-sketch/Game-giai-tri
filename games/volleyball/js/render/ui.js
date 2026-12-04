@@ -1,7 +1,7 @@
 import { COMBO_MAX_ENERGY, AFK_FORFEIT_SECONDS } from '../config.js';
 import { CHARACTER_GROUPS, CHARACTERS, getCharacterById } from '../content/characters.js';
 import { ARENAS, getArenaById } from '../content/arenas.js';
-import { BALLS } from '../content/balls.js';
+import { BALLS, getBallById } from '../content/balls.js';
 
 export function createUiController(initialSettings, handlers) {
   const menuOverlay = document.getElementById('menu-overlay');
@@ -72,6 +72,10 @@ export function createUiController(initialSettings, handlers) {
   const arenaSummary = document.getElementById('arena-summary');
   const btnRandomArena = document.getElementById('btn-random-arena');
   const btnToggleArenas = document.getElementById('btn-toggle-arenas');
+  const ballPickerPanel = document.getElementById('ball-picker-panel');
+  const ballSummary = document.getElementById('ball-summary');
+  const btnRandomBall = document.getElementById('btn-random-ball');
+  const btnToggleBalls = document.getElementById('btn-toggle-balls');
   const charFilterRow = document.getElementById('char-filter-row');
   const charGrid = document.getElementById('char-grid');
   const charComboPreview = document.getElementById('char-combo-preview');
@@ -106,6 +110,7 @@ export function createUiController(initialSettings, handlers) {
   let activeGroup = 'all';
   let charsExpanded = false;
   let arenasExpanded = false;
+  let ballsExpanded = false;
   let settingsOpen = false;
   let howtoOpen = false;
   let rotateDismissed = false;
@@ -272,6 +277,17 @@ export function createUiController(initialSettings, handlers) {
     }
   }
 
+  function syncBallPickerVisibility() {
+    if (ballPickerPanel) {
+      ballPickerPanel.classList.toggle('hidden', !ballsExpanded);
+    }
+    if (btnToggleBalls) {
+      btnToggleBalls.textContent = ballsExpanded ? '🏐 Ẩn bóng ▴' : '🏐 Chọn bóng ▾';
+      btnToggleBalls.setAttribute('aria-expanded', String(ballsExpanded));
+      btnToggleBalls.classList.toggle('active', ballsExpanded);
+    }
+  }
+
   function renderSwatchGrid(container, items, selectedId, onPick) {
     container.textContent = '';
     items.forEach((item) => {
@@ -315,6 +331,9 @@ export function createUiController(initialSettings, handlers) {
       renderArenaAndBallGrids();
       handlers.onLoadoutPreview(cfg);
     });
+    if (ballSummary) {
+      ballSummary.textContent = `🏐 ${getBallById(cfg.ballId).name}`;
+    }
   }
 
   function syncSettingsUI() {
@@ -498,12 +517,28 @@ export function createUiController(initialSettings, handlers) {
     });
   }
 
+  if (btnRandomBall) {
+    btnRandomBall.addEventListener('click', () => {
+      cfg.ballId = pickRandomId(BALLS, [cfg.ballId]);
+      renderArenaAndBallGrids();
+      handlers.onLoadoutPreview(cfg);
+    });
+  }
+
+  if (btnToggleBalls) {
+    btnToggleBalls.addEventListener('click', () => {
+      ballsExpanded = !ballsExpanded;
+      syncBallPickerVisibility();
+    });
+  }
+
   syncModeDiffScoreUI();
   renderCharacterFilters();
   renderCharacterGrid();
   syncCharPickerVisibility();
   renderArenaAndBallGrids();
   syncArenaPickerVisibility();
+  syncBallPickerVisibility();
   syncSettingsUI();
 
   return {

@@ -10,7 +10,7 @@ export const NET_TOP_R = 0.16;
 
 // Invariant physics hitboxes (completely independent of visual animation frames or skins)
 export const PLAYER_R = 0.72;
-export const BALL_R = 0.88;
+export const BALL_R = 0.79;
 
 // Player movement & jump physics
 export const PLAYER_MAX_SPEED = 8.4;

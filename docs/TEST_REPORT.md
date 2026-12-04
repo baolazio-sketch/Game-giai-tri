@@ -8,6 +8,14 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Camera Dọc Cố định, Bóng Giảm 10% & Ẩn Chọn Bóng (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5 với `BALL_R = 0.79`, `node --check`):** **PASS 100%**.
+- **Trình duyệt thật (`1280×800` & `390×844` Portrait, `0` console error):**
+  - **Ẩn chọn bóng mặc định (`1280×800`)**: Cả `#char-picker-panel`, `#arena-picker-panel`, `#ball-picker-panel` đều ẩn mặc định; bấm `🏐 Chọn bóng ▾` mở đủ 8 bóng, bấm lại thu gọn chuẩn; bấm `🎲 Ngẫu nhiên` đổi `#ball-summary` từ `Bóng Cầu Vồng` → `Trứng Khủng Long` (**PASS**).
+  - **Camera dọc cố định toàn sân & Bóng nhỏ hơn 10% (`390×844`)**: Chạy trận liên tục từ `00:02` đến `00:17`, cả **hai** nhân vật (*Ba Sừng Xanh* & *Rùa Sóng*), toàn bộ vạch biên sân, lưới và bóng cân đối hiển thị trọn vẹn cùng lúc, **0** tràn ngang (**PASS**).
+
+---
+
 ## Báo cáo Kiểm thử Combo-Only Shake, Landscape 956×440 & Sân Ngẫu nhiên Mặc định (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5 với mặc định `arenaId: 'random'`, `node --check`):** **PASS 100%**.
 - **Trình duyệt thật (`1280×800`, `956×440` Landscape iPhone 17 Pro Max, `390×844` Portrait, `0` console error):**

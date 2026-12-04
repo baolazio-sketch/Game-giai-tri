@@ -690,21 +690,11 @@ export function createSceneRenderer(canvas, popupContainer) {
 
     camBaseZ += (targetCamZ - camBaseZ) * camBlend;
 
-    const visibleHalfW = camBaseZ * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect;
-    const maxPan = Math.max(0, COURT_HALF_W + 0.55 - visibleHalfW);
-    const targetCamX = isPortraitView
-      ? Math.max(-maxPan, Math.min(maxPan, phys.ball.x * 0.52))
-      : 0;
-    const targetCamY = isPortraitView
-      ? targetBaseCamY + Math.max(0, (phys.ball.y - 4.4) * 0.08)
-      : targetBaseCamY;
+    // Camera stays fixed in both Portrait and Landscape so both players remain visible at all times
+    camBaseX += (0 - camBaseX) * camBlend;
+    camBaseY += (targetBaseCamY - camBaseY) * camBlend;
 
-    const camTrackSpeed = isPortraitView ? Math.min(1, camDt * 5.0) : camBlend;
-    camBaseX += (targetCamX - camBaseX) * camTrackSpeed;
-    camBaseY += (targetCamY - camBaseY) * camTrackSpeed;
-
-    const targetLookX = isPortraitView ? targetCamX * 0.85 : 0;
-    currentLookX += (targetLookX - currentLookX) * (isPortraitView ? Math.min(1, camDt * 5.5) : camBlend);
+    currentLookX += (0 - currentLookX) * camBlend;
     currentLookY += (targetLookY - currentLookY) * camBlend;
 
     let shakeX = 0;
@@ -749,14 +739,14 @@ export function createSceneRenderer(canvas, popupContainer) {
     isPortraitView = asp < 0.95;
 
     if (isPortraitView) {
-      // Dedicated Portrait Mode: enlarge court & characters cleanly into the middle 50%
-      targetCamFov = 42;
+      // Dedicated Fixed Full-Court Portrait Mode: keep BOTH players and full width visible in middle 50%
+      targetCamFov = 44;
       const halfTanV = Math.tan((targetCamFov * Math.PI) / 360);
       const halfTanH = halfTanV * Math.max(0.28, asp);
-      const neededHalfW = 5.95;
+      const neededHalfW = COURT_HALF_W + 0.35;
       targetCamZ = Math.max(18.0, neededHalfW / halfTanH, 5.4 / halfTanV);
-      targetBaseCamY = 4.65;
-      targetLookY = 2.55;
+      targetBaseCamY = 5.0;
+      targetLookY = 3.2;
     } else {
       // Dedicated Steady Full-Height Landscape Mode (6.5"-6.9" Pro Max / Air + Desktop)
       targetCamFov = 38;

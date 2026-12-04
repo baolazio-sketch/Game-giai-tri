@@ -180,8 +180,19 @@
         </div>
       </div>
 
-      <span class="section-label">Chọn Loại bóng (8 bóng)</span>
-      <div class="swatch-grid" id="ball-grid"></div>
+      <div id="ball-section">
+        <div class="char-header-row">
+          <span class="section-label" style="margin:0">Loại bóng (8 bóng)</span>
+          <div class="section-actions">
+            <button class="mini-tab mini-random" id="btn-random-ball" type="button">🎲 Ngẫu nhiên</button>
+            <button class="mini-tab" id="btn-toggle-balls" type="button" aria-expanded="false">🏐 Chọn bóng ▾</button>
+          </div>
+        </div>
+        <div class="char-summary" id="ball-summary">🏐 Bóng Chuyền Cổ Điển</div>
+        <div id="ball-picker-panel" class="char-picker-panel hidden">
+          <div class="swatch-grid" id="ball-grid"></div>
+        </div>
+      </div>
 
       <button class="primary-btn" id="btn-start" type="button">BẮT ĐẦU TRẬN ĐẤU!</button>
 
