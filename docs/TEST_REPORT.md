@@ -8,6 +8,14 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Cập nhật UX, Touch & Online P2P (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check` toàn bộ JS, `diff` Tháp Bánh 3D):** **PASS 100%**.
+- **Desktop (`1280×800`) — How-To-Play & Đồng hồ trận đấu:** **PASS** — Bấm `BẮT ĐẦU TRẬN ĐẤU!` mở `#howto-overlay`; tích `"Không hiển thị hướng dẫn này vào lần sau"` và vào trận -> `#hud-timer` (`⏱ 00:00` -> `⏱ 00:03`) chạy chuẩn; tải lại trang và bấm bắt đầu -> bỏ qua modal vào thẳng trận; **0 console error**.
+- **Online P2P (`1280×800`):** **PASS** — Bấm `✨ Tạo phòng mới` tạo mã phòng 6 ký tự (`89DQJ6`), bật nút `🔗 Copy Link mời`, trạng thái cập nhật `✅ Mã phòng: 89DQJ6 — Đang chờ bạn bè vào...`, **0 console error**.
+- **Mobile Portrait (`390×844`) & Landscape (`844×390`):** **PASS** — `#rotate-hint` hiện khi vào trận dọc hẹp và tự ẩn sau 5s; `#touch-move-zone` chiếm 1/2 trái màn hình và `#touch-move-knob` (`68×68px`) hiện đúng vị trí khi kéo; `.t-down` & nút ◀/▶ đã gỡ bỏ; `.t-action` (`88×88px` dọc / `82×82px` ngang) và `.t-combo` (`78×78px` / `74×74px`) nằm cùng 1 hàng trong 1/4 dưới; **0 horizontal overflow**, **0 console error**.
+
+---
+
 ## Báo cáo Nghiệm thu Cuối (Phases 0.5 – 7)
 **Ngày kiểm thử:** 2026-12-04  
 **Môi trường:** Node.js v22.23.5 (`physics.test.mjs` + `full.test.mjs`) + Local HTTP Server `8765` + Trình duyệt thật (Desktop `1280×800`, Mobile Portrait `390×844`, Mobile Landscape `844×390`)

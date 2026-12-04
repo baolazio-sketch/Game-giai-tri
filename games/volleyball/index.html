@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 <div id="app">
@@ -43,7 +43,10 @@
         <span class="score-sep">:</span>
         <span id="hud-score-right">0</span>
       </div>
-      <div id="hud-mode-badge">1P vs Máy • Mục tiêu 5 điểm</div>
+      <div class="hud-sub-row">
+        <span id="hud-mode-badge">1P vs Máy • Mục tiêu 5 điểm</span>
+        <span id="hud-timer">⏱ 00:00</span>
+      </div>
       <div id="afk-banner">⚠️ Không có thao tác! Thua sau 3s</div>
     </div>
 
@@ -67,17 +70,16 @@
   <div id="popups"></div>
 
   <div id="touch-controls">
-    <div class="touch-left">
-      <button class="t-btn" data-action="left" type="button" aria-label="Trái">◀</button>
-      <button class="t-btn" data-action="right" type="button" aria-label="Phải">▶</button>
+    <div id="touch-move-zone" class="touch-move-zone" aria-label="Vùng cảm ứng di chuyển trái phải">
+      <div id="touch-move-knob" class="touch-move-knob"></div>
+      <span class="touch-move-hint">◀ Kéo di chuyển • Vuốt lên nhảy ▶</span>
     </div>
     <div class="touch-right">
-      <button class="t-btn t-combo" data-action="combo" id="btn-touch-combo" type="button" disabled>🔥<br>COMBO</button>
-      <div class="touch-right-vert">
-        <button class="t-btn t-jump" data-action="up" type="button">▲ NHẢY</button>
-        <button class="t-btn t-down" data-action="down" type="button">▼ XUỐNG</button>
+      <button class="t-btn t-jump" data-action="up" type="button">▲ NHẢY</button>
+      <div class="touch-action-row">
+        <button class="t-btn t-combo" data-action="combo" id="btn-touch-combo" type="button" disabled>🔥<br>COMBO</button>
+        <button class="t-btn t-action" data-action="action" type="button">⚡<br>ĐÁNH</button>
       </div>
-      <button class="t-btn t-action" data-action="action" type="button">⚡<br>ĐÁNH</button>
     </div>
   </div>
 
@@ -239,6 +241,43 @@
         <button class="secondary-btn" id="btn-over-mode" type="button">⚙️ Đổi lựa chọn</button>
         <a class="secondary-btn" href="../../">← Về Menu chính</a>
       </div>
+    </div>
+  </div>
+
+  <div id="howto-overlay" class="overlay hidden">
+    <div class="modal howto-modal">
+      <div class="modal-header">
+        <h2>📖 Hướng dẫn chơi nhanh</h2>
+        <p>Nắm rõ thao tác trong 5 giây để làm chủ sân đấu 3D!</p>
+      </div>
+      <div class="howto-grid">
+        <div class="howto-item">
+          <div class="howto-icon">🕹️</div>
+          <div>
+            <strong>Di chuyển (Trái / Phải)</strong>
+            <p>Cảm ứng: Kéo ngón tay ở <b>1/2 màn hình bên trái</b>.<br>Bàn phím: <b>A / D</b> hoặc <b>◀ / ▶</b>.</p>
+          </div>
+        </div>
+        <div class="howto-item">
+          <div class="howto-icon">🦘</div>
+          <div>
+            <strong>Nhảy &amp; Đập bóng</strong>
+            <p>Cảm ứng: Bấm <b>▲ NHẢY</b> (hoặc vuốt lên bên trái), bấm <b>⚡ ĐÁNH</b> để đánh / đập bóng.<br>Bàn phím: <b>W / ▲</b> nhảy, <b>Space</b> đánh.</p>
+          </div>
+        </div>
+        <div class="howto-item">
+          <div class="howto-icon">🔥</div>
+          <div>
+            <strong>Tuyệt chiêu Combo</strong>
+            <p>Chạm bóng để tích đủ <b>10 năng lượng</b>, sau đó bấm <b>🔥 COMBO</b> (hoặc phím <b>Q</b>) để tung chiêu đặc biệt!</p>
+          </div>
+        </div>
+      </div>
+      <label class="howto-skip-label">
+        <input type="checkbox" id="chk-skip-howto">
+        <span>Không hiển thị hướng dẫn này vào lần sau</span>
+      </label>
+      <button class="primary-btn" id="btn-howto-go" type="button">VÀO TRẬN NGAY! 🏐</button>
     </div>
   </div>
 

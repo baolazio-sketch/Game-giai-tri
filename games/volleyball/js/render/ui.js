@@ -8,6 +8,7 @@ export function createUiController(initialSettings, handlers) {
   const pauseOverlay = document.getElementById('pause-overlay');
   const settingsOverlay = document.getElementById('settings-overlay');
   const gameoverOverlay = document.getElementById('gameover-overlay');
+  const howtoOverlay = document.getElementById('howto-overlay');
   const touchControls = document.getElementById('touch-controls');
 
   const btnStart = document.getElementById('btn-start');
@@ -18,6 +19,8 @@ export function createUiController(initialSettings, handlers) {
   const btnTouchToggle = document.getElementById('btn-touch-toggle');
   const btnSound = document.getElementById('btn-sound');
   const btnTouchCombo = document.getElementById('btn-touch-combo');
+  const chkSkipHowto = document.getElementById('chk-skip-howto');
+  const btnHowtoGo = document.getElementById('btn-howto-go');
 
   const btnOpenSettingsMenu = document.getElementById('btn-open-settings-menu');
   const btnOpenSettingsPause = document.getElementById('btn-open-settings-pause');
@@ -34,6 +37,7 @@ export function createUiController(initialSettings, handlers) {
   const hudScoreLeft = document.getElementById('hud-score-left');
   const hudScoreRight = document.getElementById('hud-score-right');
   const hudModeBadge = document.getElementById('hud-mode-badge');
+  const hudTimer = document.getElementById('hud-timer');
   const hudPhaseBanner = document.getElementById('hud-phase-banner');
   const afkBanner = document.getElementById('afk-banner');
   const rotateHint = document.getElementById('rotate-hint');
@@ -89,7 +93,9 @@ export function createUiController(initialSettings, handlers) {
   let editingSide = 'left';
   let activeGroup = 'all';
   let settingsOpen = false;
+  let howtoOpen = false;
   let rotateDismissed = false;
+  let rotateTimer = null;
   let p2pReady = false;
   let p2pRole = null;
 
@@ -279,7 +285,27 @@ export function createUiController(initialSettings, handlers) {
     renderCharacterGrid();
   }));
 
-  btnStart.addEventListener('click', () => handlers.onStart(cfg));
+  btnStart.addEventListener('click', () => {
+    if (!cfg.skipHowToPlay && howtoOverlay) {
+      howtoOpen = true;
+      if (chkSkipHowto) chkSkipHowto.checked = false;
+      howtoOverlay.classList.remove('hidden');
+      return;
+    }
+    handlers.onStart(cfg);
+  });
+
+  if (btnHowtoGo) {
+    btnHowtoGo.addEventListener('click', () => {
+      howtoOpen = false;
+      if (howtoOverlay) howtoOverlay.classList.add('hidden');
+      if (chkSkipHowto && chkSkipHowto.checked) {
+        emitSettingsChange({ skipHowToPlay: true });
+      }
+      handlers.onStart(cfg);
+    });
+  }
+
   btnPause.addEventListener('click', () => handlers.onTogglePause());
   btnResume.addEventListener('click', () => handlers.onTogglePause(false));
   btnRestart.addEventListener('click', () => handlers.onRestart());
@@ -295,7 +321,7 @@ export function createUiController(initialSettings, handlers) {
     const inPlay = menuOverlay.classList.contains('hidden') &&
       pauseOverlay.classList.contains('hidden') &&
       gameoverOverlay.classList.contains('hidden') &&
-      !settingsOpen;
+      !settingsOpen && !howtoOpen;
     touchControls.classList.toggle('active', touchEnabled && inPlay);
     setButtonParts(btnTouchToggle, '🎮', touchEnabled ? 'Ẩn nút' : 'Nút cảm ứng');
   });
@@ -333,6 +359,10 @@ export function createUiController(initialSettings, handlers) {
 
   btnDismissRotate.addEventListener('click', () => {
     rotateDismissed = true;
+    if (rotateTimer) {
+      clearTimeout(rotateTimer);
+      rotateTimer = null;
+    }
     rotateHint.classList.remove('show');
   });
 
@@ -362,6 +392,13 @@ export function createUiController(initialSettings, handlers) {
       return settingsOpen;
     },
     closeSettings,
+    isHowtoOpen() {
+      return howtoOpen;
+    },
+    closeHowto() {
+      howtoOpen = false;
+      if (howtoOverlay) howtoOverlay.classList.add('hidden');
+    },
     selectMode(mode) {
       cfg.mode = mode;
       syncModeDiffScoreUI();
@@ -391,7 +428,7 @@ export function createUiController(initialSettings, handlers) {
       const inMenu = matchState.phase === 'menu';
       const inPause = !inMenu && matchState.paused && matchState.phase !== 'match_over';
       const inOver = matchState.phase === 'match_over';
-      const inGameplay = !inMenu && !inPause && !inOver && !settingsOpen;
+      const inGameplay = !inMenu && !inPause && !inOver && !settingsOpen && !howtoOpen;
 
       menuOverlay.classList.toggle('hidden', !inMenu);
       pauseOverlay.classList.toggle('hidden', !inPause);
@@ -420,6 +457,11 @@ export function createUiController(initialSettings, handlers) {
           : (matchState.mode === 'p2p' ? 'Online P2P' : '2P Cùng Máy');
         setText(hudModeBadge, `${modeLabel} • ${matchState.winScore} điểm`);
       }
+
+      const totalSec = Math.max(0, Math.floor(matchState.matchTime || 0));
+      const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const ss = String(totalSec % 60).padStart(2, '0');
+      setText(hudTimer, `⏱ ${mm}:${ss}`);
 
       // Combo Energy Bars
       const cLeft = getCharacterById(matchState.leftCharId);
@@ -471,9 +513,20 @@ export function createUiController(initialSettings, handlers) {
         hudPhaseBanner.classList.remove('show');
       }
 
-      // Portrait Rotate Hint
+      // Portrait Rotate Hint: show for 5 seconds only, then auto-dismiss cleanly
       const isNarrowPortrait = window.innerWidth < 600 && window.innerHeight > window.innerWidth;
-      rotateHint.classList.toggle('show', (isTouchDevice || touchEnabled) && isNarrowPortrait && !rotateDismissed && inGameplay);
+      const shouldShowRotate = (isTouchDevice || touchEnabled) && isNarrowPortrait && !rotateDismissed && inGameplay;
+      rotateHint.classList.toggle('show', shouldShowRotate);
+      if (shouldShowRotate && !rotateTimer) {
+        rotateTimer = setTimeout(() => {
+          rotateDismissed = true;
+          rotateHint.classList.remove('show');
+          rotateTimer = null;
+        }, 5000);
+      } else if (!shouldShowRotate && rotateTimer && !inGameplay) {
+        clearTimeout(rotateTimer);
+        rotateTimer = null;
+      }
 
       if (inOver) {
         const winText = matchState.winner === 'left'

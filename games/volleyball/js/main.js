@@ -55,6 +55,7 @@ function buildSnapshot(s) {
     ballId: s.ballId,
     phase: s.phase,
     paused: s.paused,
+    matchTime: s.matchTime,
     scores: { left: s.scores.left, right: s.scores.right },
     rallyCount: s.rallyCount,
     bestRally: s.bestRally,
@@ -86,6 +87,7 @@ function applyRemoteSnapshot(snap, events) {
   s.ballId = snap.ballId;
   s.phase = snap.phase;
   s.paused = snap.paused;
+  if (typeof snap.matchTime === 'number') s.matchTime = snap.matchTime;
   s.scores.left = snap.scores.left;
   s.scores.right = snap.scores.right;
   s.rallyCount = snap.rallyCount;
@@ -390,6 +392,13 @@ function onKeyDownGlobal(e) {
     if ((e.code === 'Escape' || e.key === 'Escape') && !e.repeat) {
       e.preventDefault();
       ui.closeSettings();
+    }
+    return;
+  }
+  if (ui.isHowtoOpen()) {
+    if ((e.code === 'Escape' || e.key === 'Escape') && !e.repeat) {
+      e.preventDefault();
+      ui.closeHowto();
     }
     return;
   }

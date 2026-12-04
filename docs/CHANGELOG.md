@@ -4,6 +4,19 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [UX, Touch & Online P2P Polish] — 2026-12-04 — Nâng cấp điều khiển cảm ứng, hướng dẫn, đồng hồ & sửa tạo phòng Online
+### Thay đổi
+- **Di chuyển cảm ứng nửa màn hình trái (`js/engine/input.js`, `index.html`, `css/style.css`)**: Bỏ 2 nút ◀/▶ nhỏ; người chơi có thể chạm và kéo ở bất kỳ vị trí nào trong **1/2 màn hình bên trái** để di chuyển trái/phải và vuốt lên để nhảy, kèm vòng tròn `#touch-move-knob` trực quan.
+- **Tối ưu nút bấm +30% & bố cục 1/4 – 2/4 – 1/4 (`index.html`, `css/style.css`, `js/render/renderer.js`)**:
+  - Bỏ nút `▼ XUỐNG`, tăng kích thước nút cảm ứng thêm **>30%** (`.t-action` `88–98px`, `.t-combo` `78–88px`, `.t-jump` `78–102px`), xếp `🔥 COMBO` và `⚡ ĐÁNH` trên **cùng 1 hàng** gọn trong 1/4 dưới màn hình.
+  - Bổ sung đồng hồ trận đấu `#hud-timer` (`⏱ MM:SS`) trong 1/4 trên cùng menu & tỷ số (đồng bộ cả Online P2P).
+  - Thu gọn góc camera 3D (`renderer.js`) giúp sân và nhân vật hiển thị to, rõ hơn ở 2/4 giữa màn hình trên mọi trình duyệt/thiết bị.
+- **Hướng dẫn trước khi vào trận (`index.html`, `js/render/ui.js`, `js/engine/storage.js`)**: Hiển thị modal `#howto-overlay` giải thích nhanh cách chơi trước khi bắt đầu, kèm tùy chọn `"Không hiển thị hướng dẫn này vào lần sau"` (`skipHowToPlay` lưu trong `localStorage`).
+- **Gợi ý xoay ngang tự tắt sau 5s (`js/render/ui.js`)**: `#rotate-hint` chỉ hiển thị 5 giây khi vào trận trên màn hình dọc hẹp rồi tự ẩn, không che cố định gameplay.
+- **Sửa lỗi tạo phòng Online P2P (`js/engine/online.js`, `index.html`)**: Chuyển CDN PeerJS chính sang `cdn.jsdelivr.net` kèm fallback động sang `unpkg.com`, bổ sung 3 STUN server (Google/Twilio), `try/catch` và timeout 10s báo lỗi rõ ràng.
+
+---
+
 ## [Online P2P Update] — 2026-12-04 — Mời bạn bè chơi trực tuyến qua mã phòng & link
 ### Thay đổi
 - Thêm chế độ **🌐 Online P2P** vào `games/volleyball/` (`js/engine/online.js`, `index.html`, `css/style.css`, `js/render/ui.js`, `js/main.js`, `js/engine/match.js`, `js/engine/storage.js`):

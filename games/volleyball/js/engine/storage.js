@@ -25,7 +25,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   bgEffectsEnabled: true,
   touchHandedness: 'right',
   touchScale: 1.0,
-  touchOpacity: 0.85
+  touchOpacity: 0.85,
+  skipHowToPlay: false
 });
 
 function clamp(v, min, max) {
@@ -58,7 +59,8 @@ export function sanitizeSettings(raw) {
     bgEffectsEnabled: typeof src.bgEffectsEnabled === 'boolean' ? src.bgEffectsEnabled : DEFAULT_SETTINGS.bgEffectsEnabled,
     touchHandedness: src.touchHandedness === 'left' ? 'left' : 'right',
     touchScale: Number.isFinite(Number(src.touchScale)) ? clamp(Number(src.touchScale), 0.8, 1.25) : DEFAULT_SETTINGS.touchScale,
-    touchOpacity: Number.isFinite(Number(src.touchOpacity)) ? clamp(Number(src.touchOpacity), 0.4, 1.0) : DEFAULT_SETTINGS.touchOpacity
+    touchOpacity: Number.isFinite(Number(src.touchOpacity)) ? clamp(Number(src.touchOpacity), 0.4, 1.0) : DEFAULT_SETTINGS.touchOpacity,
+    skipHowToPlay: typeof src.skipHowToPlay === 'boolean' ? src.skipHowToPlay : DEFAULT_SETTINGS.skipHowToPlay
   };
 }
 

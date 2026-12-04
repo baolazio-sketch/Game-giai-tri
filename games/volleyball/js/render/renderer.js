@@ -632,7 +632,7 @@ export function createSceneRenderer(canvas, popupContainer) {
 
     if (dt > 0) {
       const targetCamX = phys.ball.x * 0.14;
-      const targetCamY = baseCamPos.y + Math.max(0, (phys.ball.y - 4.2) * 0.12);
+      const targetCamY = 4.45 + Math.max(0, (phys.ball.y - 4.2) * 0.10);
       cam.position.x += (targetCamX - cam.position.x) * Math.min(1, dt * 4.5);
       cam.position.y += (targetCamY - cam.position.y) * Math.min(1, dt * 4.5);
       cam.position.z = camZBase;
@@ -644,7 +644,7 @@ export function createSceneRenderer(canvas, popupContainer) {
       } else {
         shakeIntensity = 0;
       }
-      cam.lookAt(phys.ball.x * 0.10, 2.35, 0);
+      cam.lookAt(phys.ball.x * 0.10, 2.05, 0);
     }
   }
 
@@ -656,15 +656,17 @@ export function createSceneRenderer(canvas, popupContainer) {
     renderer.setSize(w, h, false);
     const asp = w / Math.max(1, h);
     cam.aspect = asp;
-    cam.fov = asp < 0.9 ? 50 : 40;
+    // Larger character/court framing across desktop, mobile landscape, and mobile portrait
+    cam.fov = asp < 0.9 ? 46 : 36;
     const halfTanV = Math.tan((cam.fov * Math.PI) / 360);
     const halfTanH = halfTanV * Math.max(0.25, asp);
-    const neededHalfW = COURT_HALF_W + 0.9;
+    const neededHalfW = COURT_HALF_W + 0.45;
     const zForWidth = neededHalfW / halfTanH;
-    const zForHeight = 6.2 / halfTanV;
-    camZBase = Math.max(17.5, zForWidth, zForHeight);
+    const zForHeight = 4.9 / halfTanV;
+    camZBase = Math.max(13.8, zForWidth, zForHeight);
+    cam.position.y = 4.45;
     cam.position.z = camZBase;
-    cam.lookAt(0, 2.35, 0);
+    cam.lookAt(0, 2.05, 0);
     cam.updateProjectionMatrix();
   }
 
