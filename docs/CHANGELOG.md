@@ -4,6 +4,16 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Bugfixes, +20% Chibi, Elemental Combo Trail & Hub Back] — 2026-12-04
+### Thay đổi
+- **Sửa chọn luật `⚡ Liên tục 90s` cho cả Máy (AI) & Online P2P (`js/render/ui.js`, `js/main.js`)**: Luôn cho phép bấm `⚡ Liên tục 90s` ở mọi chế độ (tự chuyển từ Luyện tập sang 1P vs Máy nếu cần) và đồng bộ `rallyRule` ngay khi chủ phòng đổi luật hoặc chơi lại ở Online P2P.
+- **Sửa nút quay lại trong Volleyball (`index.html`, `js/render/ui.js`)**: Đổi `#btn-home-top` (`← Trang chủ`) về trang chủ/menu chọn trận của chính game Volleyball thay vì thoát ra trang chọn game chung.
+- **Chống nhân vật đè lên bóng & phóng to nhân vật +20% (`js/engine/physics.js`, `js/render/chibiRig.js`, `js/render/renderer.js`)**: Phóng to rig chibi thêm **20%** (`scale = 1.20`), tách lớp chiều sâu (`z = -0.18` cho nhân vật, `z = +0.28` cho bóng), thêm khoảng tách an toàn khi render và đẩy bóng thoát sạch khi bị ép sát sàn/tường.
+- **Vệt lửa / băng / tuyết theo màu nhân vật khi dùng Combo (`js/render/vfx.js`, `js/render/renderer.js`)**: Khi đánh Combo, bóng tạo vệt hạt lửa/băng/tuyết theo bảng màu nhân vật; đánh thường vẫn giữ vệt tiêu chuẩn.
+- **Nút quay lại chọn game trong Tháp Bánh 3D (`games/thap-banh-3d/index.html`)**: Thêm nút `#hub-back` (`← Chọn game` trỏ về `../../`) hài hòa tông vàng ấm mà không thay đổi gameplay/vật lý/âm thanh/leaderboard.
+
+---
+
 ## [Gameplay & Cartoon UI Polish] — 2026-12-04 — Thumbnail đồng nhất, luật Liên tục 90s, tăng lực khi nhảy, giao diện hoạt hình
 ### Thay đổi
 - **Thumbnail & mô tả trang chủ (`assets/thumbs/volleyball.svg`, `hub/games-registry.js`)**: Vẽ lại thumbnail với 2 nhân vật chibi 3D đồng nhất tạo hình trong game (*Sấm Chớp* & *Mèo Máy Xanh*), lưới hồng-trắng và bóng cartoon, kèm tagline ngắn gọn `Bóng chuyền Chibi 3D: đấu AI, 2P & Online P2P!`.

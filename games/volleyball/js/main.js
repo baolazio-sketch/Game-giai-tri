@@ -304,6 +304,7 @@ ui = createUiController(initialSettings, {
     if (match.state.mode === 'p2p' && online.getState().role === 'host') {
       online.sendMatchStart({
         winScore: match.state.winScore,
+        rallyRule: match.state.rallyRule,
         leftCharId: match.state.leftCharId,
         rightCharId: match.state.rightCharId,
         arenaId: match.state.arenaId,

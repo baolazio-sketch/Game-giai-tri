@@ -288,9 +288,12 @@ export function createSceneRenderer(canvas, popupContainer) {
     return m;
   }
 
-  const p1Shadow = createContactShadow(PLAYER_R * 0.95);
-  const p2Shadow = createContactShadow(PLAYER_R * 0.95);
+  const p1Shadow = createContactShadow(PLAYER_R * 1.14);
+  p1Shadow.position.z = -0.18;
+  const p2Shadow = createContactShadow(PLAYER_R * 1.14);
+  p2Shadow.position.z = -0.18;
   const ballShadow = createContactShadow(BALL_R * 1.05);
+  ballShadow.position.z = 0.28;
 
   let p1Mesh = null;
   let p2Mesh = null;
@@ -578,8 +581,9 @@ export function createSceneRenderer(canvas, popupContainer) {
       vfx.update(dt);
     }
 
+    const pVisualLift = PLAYER_R * 0.20;
     if (p1Mesh) {
-      p1Mesh.position.set(phys.p1.x, phys.p1.y, 0);
+      p1Mesh.position.set(phys.p1.x, phys.p1.y + pVisualLift, -0.18);
       updateChibiRig(p1Mesh, {
         animState: resolveAnimState('left', phys.p1, matchState),
         vx: phys.p1.vx,
@@ -595,7 +599,7 @@ export function createSceneRenderer(canvas, popupContainer) {
     }
 
     if (p2Mesh) {
-      p2Mesh.position.set(phys.p2.x, phys.p2.y, 0);
+      p2Mesh.position.set(phys.p2.x, phys.p2.y + pVisualLift, -0.18);
       updateChibiRig(p2Mesh, {
         animState: resolveAnimState('right', phys.p2, matchState),
         vx: phys.p2.vx,
@@ -612,21 +616,56 @@ export function createSceneRenderer(canvas, popupContainer) {
 
     updateShadow(p1Shadow, phys.p1.x, phys.p1.y, PLAYER_R);
     updateShadow(p2Shadow, phys.p2.x, phys.p2.y, PLAYER_R);
-    updateShadow(ballShadow, phys.ball.x, phys.ball.y, BALL_R);
 
-    ballGroup.position.set(phys.ball.x, phys.ball.y, 0);
+    // Visual-only separation guard so +20% chibi mesh never covers the ball
+    let renderBallX = phys.ball.x;
+    let renderBallY = phys.ball.y;
+    const minVisualDist = PLAYER_R * 1.18 + BALL_R;
+    for (const pl of [phys.p1, phys.p2]) {
+      const dx = renderBallX - pl.x;
+      const dy = renderBallY - (pl.y + pVisualLift * 0.6);
+      const d = Math.hypot(dx, dy);
+      if (d > 1e-4 && d < minVisualDist) {
+        const push = minVisualDist - d;
+        renderBallX += (dx / d) * push;
+        renderBallY = Math.max(GROUND_Y + BALL_R, renderBallY + (dy / d) * push);
+      }
+    }
+
+    updateShadow(ballShadow, renderBallX, renderBallY, BALL_R);
+    ballGroup.position.set(renderBallX, renderBallY, 0.28);
     ballSphere.rotation.z = phys.ball.rot;
     ballSphere.rotation.y += dt * 0.6;
     const comboTrailActive = Boolean(phys.ball.comboFx);
-    ballAura.material.opacity = comboTrailActive ? 0.38 : (phys.ball.isStrike ? 0.28 : 0);
-    ballAura.material.color.setHex(comboTrailActive ? phys.ball.comboFx.colorPrimary : 0xfacc15);
+    const comboOwnerChar = comboTrailActive
+      ? getCharacterById(phys.ball.comboFx.ownerSide === 'right' ? matchState.rightCharId : matchState.leftCharId)
+      : null;
+    const comboPrimaryHex = comboTrailActive
+      ? (comboOwnerChar ? comboOwnerChar.palette.body : phys.ball.comboFx.colorPrimary)
+      : 0xfacc15;
+    const comboSecondaryHex = comboTrailActive
+      ? (phys.ball.comboFx.colorSecondary || (comboOwnerChar ? comboOwnerChar.palette.accent : 0xffffff))
+      : 0xfacc15;
+
+    ballAura.material.opacity = comboTrailActive ? 0.44 : (phys.ball.isStrike ? 0.28 : 0);
+    ballAura.material.color.setHex(comboPrimaryHex);
 
     if (dt > 0 && (phys.ball.isStrike || comboTrailActive) && matchState.phase === 'playing') {
       trailTimer += dt;
-      if (trailTimer >= 0.025) {
+      const interval = comboTrailActive ? 0.018 : 0.025;
+      if (trailTimer >= interval) {
         trailTimer = 0;
-        const tCol = comboTrailActive ? phys.ball.comboFx.colorPrimary : ballTrailHex;
-        vfx.spawnTrail(phys.ball.x, phys.ball.y, 0, tCol);
+        if (comboTrailActive) {
+          const r = (comboPrimaryHex >> 16) & 0xff;
+          const g = (comboPrimaryHex >> 8) & 0xff;
+          const bCol = comboPrimaryHex & 0xff;
+          const elementStyle = (r > 185 && r > bCol + 45)
+            ? 'fire'
+            : ((bCol > 180 && r > 170 && g > 195) ? 'snow' : (bCol > r + 25 ? 'ice' : 'fire'));
+          vfx.spawnComboTrail(renderBallX, renderBallY, 0.22, comboPrimaryHex, comboSecondaryHex, elementStyle);
+        } else {
+          vfx.spawnTrail(renderBallX, renderBallY, 0.22, ballTrailHex);
+        }
       }
     }
 

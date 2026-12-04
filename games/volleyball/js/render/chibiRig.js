@@ -6,6 +6,7 @@ export function createChibiRig(charDef, side) {
   const traits = charDef.traits || {};
 
   const root = new THREE.Group();
+  root.scale.setScalar(1.20);
   const model = new THREE.Group();
   root.add(model);
 

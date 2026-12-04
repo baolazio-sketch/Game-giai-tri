@@ -564,6 +564,20 @@ function resolvePlayerBallCollisions(phys, p1Input, p2Input, options, events) {
         b.x = p.side * (NET_HALF_W + BALL_R + 0.004);
       }
 
+      // If ball was clamped against floor/wall so player still overlaps it, push ball cleanly clear
+      const rdx = b.x - p.x;
+      const rdy = b.y - p.y;
+      const rdist = Math.hypot(rdx, rdy);
+      if (rdist < minDist - 0.01) {
+        const pushDir = rdx >= 0 ? 1 : -1;
+        b.y = Math.max(b.y, p.y + Math.sqrt(Math.max(0.04, minDist * minDist - rdx * rdx)) * 0.55);
+        b.x = clamp(p.x + pushDir * (minDist + 0.02), -COURT_HALF_W + BALL_R, COURT_HALF_W - BALL_R);
+        if (b.y < NET_HEIGHT - NET_TOP_R && Math.abs(b.x) < NET_HALF_W + BALL_R) {
+          b.x = p.side * (NET_HALF_W + BALL_R + 0.01);
+          b.y = Math.max(b.y, p.y + minDist * 0.85);
+        }
+      }
+
       if (p.hitCooldown <= 0) {
         applyPlayerBallHit(p, b, inp, nx, ny, options, events);
       } else {

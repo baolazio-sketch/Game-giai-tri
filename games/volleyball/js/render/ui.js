@@ -12,6 +12,7 @@ export function createUiController(initialSettings, handlers) {
   const touchControls = document.getElementById('touch-controls');
 
   const btnStart = document.getElementById('btn-start');
+  const btnHomeTop = document.getElementById('btn-home-top');
   const btnPause = document.getElementById('btn-pause');
   const btnRestart = document.getElementById('btn-restart');
   const btnResetBall = document.getElementById('btn-reset-ball');
@@ -134,8 +135,8 @@ export function createUiController(initialSettings, handlers) {
     const isContinuous = cfg.rallyRule === 'continuous';
     const isAi = cfg.mode === 'ai';
     const isP2p = cfg.mode === 'p2p';
-    if (rallyRuleSection) rallyRuleSection.classList.toggle('dimmed', isPractice);
-    rallyRuleTabs.forEach((b) => { b.disabled = isPractice; });
+    if (rallyRuleSection) rallyRuleSection.classList.toggle('dimmed', false);
+    rallyRuleTabs.forEach((b) => { b.disabled = false; });
     scoreSection.classList.toggle('dimmed', isPractice || isContinuous);
     scorePills.forEach((b) => { b.disabled = isPractice || isContinuous; });
     aiDiffSection.classList.toggle('dimmed', !isAi);
@@ -290,8 +291,12 @@ export function createUiController(initialSettings, handlers) {
 
   rallyRuleTabs.forEach((b) => b.addEventListener('click', () => {
     cfg.rallyRule = b.dataset.rallyRule === 'continuous' ? 'continuous' : 'classic';
+    if (cfg.mode === 'practice') {
+      cfg.mode = 'ai';
+    }
     syncModeDiffScoreUI();
-    handlers.onSettingsChange({ rallyRule: cfg.rallyRule });
+    handlers.onSettingsChange({ mode: cfg.mode, rallyRule: cfg.rallyRule });
+    handlers.onLoadoutPreview(cfg);
   }));
 
   charSideTabs.forEach((b) => b.addEventListener('click', () => {
@@ -321,6 +326,7 @@ export function createUiController(initialSettings, handlers) {
     });
   }
 
+  if (btnHomeTop) btnHomeTop.addEventListener('click', () => handlers.onOpenMenu());
   btnPause.addEventListener('click', () => handlers.onTogglePause());
   btnResume.addEventListener('click', () => handlers.onTogglePause(false));
   btnRestart.addEventListener('click', () => handlers.onRestart());
@@ -450,6 +456,7 @@ export function createUiController(initialSettings, handlers) {
       gameoverOverlay.classList.toggle('hidden', !inOver);
 
       const isPractice = matchState.mode === 'practice';
+      setDisplay(btnHomeTop, inMenu ? 'none' : 'inline-flex');
       setDisplay(btnResetBall, (!inMenu && isPractice) ? 'inline-flex' : 'none');
       setDisplay(btnPracticeCombo, (!inMenu && isPractice) ? 'inline-flex' : 'none');
       setDisplay(btnPause, inMenu ? 'none' : 'inline-flex');

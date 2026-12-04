@@ -135,6 +135,44 @@ export function createVfxManager(scene, popupContainer) {
     t.mesh.material.opacity = 0.45;
   }
 
+  function spawnComboTrail(x, y, z, primaryHex, secondaryHex, elementStyle = 'fire') {
+    spawnTrail(x, y, z, primaryHex);
+    const count = Math.max(2, Math.round((elementStyle === 'snow' ? 5 : 4) * qualityScale));
+    for (let i = 0; i < count; i++) {
+      const idx = partCursor;
+      partCursor = (partCursor + 1) % MAX_PARTICLES;
+      const p = particles[idx];
+      const useSec = i % 2 === 1;
+      tmpColor.setHex(useSec ? secondaryHex : primaryHex);
+      p.active = true;
+      p.x = x + (Math.random() - 0.5) * 0.42;
+      p.y = y + (Math.random() - 0.5) * 0.42;
+      p.z = z + (Math.random() - 0.5) * 0.22;
+      if (elementStyle === 'fire') {
+        p.vx = (Math.random() - 0.5) * 1.8;
+        p.vy = 2.6 + Math.random() * 3.2;
+        p.vz = (Math.random() - 0.5) * 1.0;
+        p.size = 1.15 + Math.random() * 0.75;
+        p.life = 0.26 + Math.random() * 0.14;
+      } else if (elementStyle === 'ice' || elementStyle === 'snow') {
+        p.vx = (Math.random() - 0.5) * 2.2;
+        p.vy = (elementStyle === 'snow' ? 0.6 : 1.4) + Math.random() * 1.4;
+        p.vz = (Math.random() - 0.5) * 1.2;
+        p.size = (elementStyle === 'snow' ? 0.85 : 1.05) + Math.random() * 0.55;
+        p.life = 0.34 + Math.random() * 0.18;
+      } else {
+        p.vx = (Math.random() - 0.5) * 2.4;
+        p.vy = 1.6 + Math.random() * 2.2;
+        p.vz = (Math.random() - 0.5) * 1.0;
+        p.size = 1.0 + Math.random() * 0.65;
+        p.life = 0.28 + Math.random() * 0.14;
+      }
+      p.maxLife = p.life;
+      partMesh.setColorAt(idx, tmpColor);
+    }
+    if (partMesh.instanceColor) partMesh.instanceColor.needsUpdate = true;
+  }
+
   // --- Projected Screen Popups ---
   function spawnPopup(cam, worldX, worldY, text, cls = 'hit') {
     if (!popupContainer || !cam) return;
@@ -243,6 +281,7 @@ export function createVfxManager(scene, popupContainer) {
     spawnRing,
     spawnComboBurst,
     spawnTrail,
+    spawnComboTrail,
     spawnPopup,
     update,
     clear,

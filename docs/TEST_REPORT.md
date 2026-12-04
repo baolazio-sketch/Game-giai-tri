@@ -8,6 +8,16 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Sửa lỗi Liên tục 90s, Nút Quay lại, +20% Nhân vật & Vệt Combo (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check`):** **PASS 100%**.
+- **Trình duyệt thật (`1280×800`, `0` console error):**
+  - **Tháp Bánh 3D:** Nút `#hub-back` (`← Chọn game`, `href="../../"`) hiển thị rõ không bị che, bấm `CHƠI` vào game mượt (**PASS**).
+  - **Volleyball `Liên tục 90s`:** Bấm được ngay cả ở `Online P2P` lẫn `1P vs Máy`, vào trận hiện `1P vs AI (Khó) • Liên tục` và đồng hồ đếm ngược `⏱ 01:30 → 01:29` (**PASS**).
+  - **Nút `← Trang chủ` (`#btn-home-top`):** Bấm trong trận mở lại `#menu-overlay` ngay tại `/games/volleyball/` thay vì thoát ra Hub (**PASS**).
+  - **Nhân vật +20%, tách bóng & vệt Combo:** Xác nhận qua ảnh chụp thực tế nhân vật chibi lớn rõ hơn, không đè bóng, vệt hạt combo theo màu nhân vật hiển thị mượt (**PASS**).
+
+---
+
 ## Báo cáo Kiểm thử Gameplay Liên tục 90s, Tăng lực Nhảy & Giao diện Hoạt hình (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check`, `diff` Tháp Bánh 3D, kiểm tra `NEW_GAMEPLAY_VERIFIED_OK`):** **PASS 100%** — xác nhận tăng lực khi nhảy + đánh/combo, bóng chạm đất nảy tiếp & tính điểm đối thủ trong chế độ Liên tục, `dead_ball_reset` khi bóng mất đà, và kết thúc trận đúng 90s.
 - **Trình duyệt thật (`1280×800` & `844×390`):** **PASS** — Arcade Hub hiển thị thumbnail Chibi mới & tagline mới; chọn `⚡ Liên tục 90s` khóa mục tiêu điểm và đếm ngược `⏱ 01:30` → `⏱ 01:27`; `.touch-move-hint` tự ẩn sau 10s (`fade-out`); tạo phòng Online P2P ra mã `KHQEUB` với **0 console error**.

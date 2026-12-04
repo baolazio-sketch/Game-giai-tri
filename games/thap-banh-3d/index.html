@@ -14,6 +14,8 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #best{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));left:16px;font-size:15px;font-weight:700;color:#ffcf8a;text-shadow:0 2px 0 rgba(60,25,5,.8);line-height:1.2}
 #best span{display:block;font-size:24px;font-weight:800;color:#ffe3a3}
 #mute{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,200,120,.5);background:rgba(40,18,6,.55);color:#ffe3a3;font-size:20px;pointer-events:auto;cursor:pointer}
+#hub-back{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:68px;z-index:8;padding:8px 14px;border-radius:999px;border:2px solid rgba(255,200,120,.55);background:rgba(44,18,7,.72);color:#ffe3a3;font-size:14px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:5px;pointer-events:auto;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+#hub-back:active{transform:translateY(1px)}
 .panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(32,14,4,.52),rgba(14,6,2,.82));z-index:5;transition:opacity .35s}
 .panel.hide{opacity:0;pointer-events:none}
 .card{width:min(88vw,380px);text-align:center;padding:26px 24px 24px;border-radius:26px;background:linear-gradient(160deg,rgba(88,42,14,.94),rgba(44,18,7,.95));border:2px solid rgba(255,204,118,.4);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 40px rgba(255,170,60,.12)}
@@ -38,6 +40,7 @@ button.go:active{transform:translateY(3px);box-shadow:0 2px 0 #9d5316}
 </style>
 </head>
 <body>
+<a id="hub-back" class="ui" href="../../" aria-label="Quay lại chọn game">← Chọn game</a>
 <div id="hud">
   <div id="best">KỶ LỤC<span id="bestv">0</span></div>
   <div id="score">0</div>
