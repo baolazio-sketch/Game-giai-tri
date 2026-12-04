@@ -13,9 +13,10 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #combo{position:absolute;top:calc(84px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;font-size:22px;font-weight:800;color:#fff08a;text-shadow:0 2px 0 rgba(90,40,0,.8),0 0 16px rgba(255,220,80,.7);opacity:0;transition:opacity .25s}
 #best{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));left:16px;font-size:15px;font-weight:700;color:#ffcf8a;text-shadow:0 2px 0 rgba(60,25,5,.8);line-height:1.2}
 #best span{display:block;font-size:24px;font-weight:800;color:#ffe3a3}
-#mute{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,200,120,.5);background:rgba(40,18,6,.55);color:#ffe3a3;font-size:20px;pointer-events:auto;cursor:pointer}
-#hub-back{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:68px;z-index:8;padding:8px 14px;border-radius:999px;border:2px solid rgba(255,200,120,.55);background:rgba(44,18,7,.72);color:#ffe3a3;font-size:14px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;gap:5px;pointer-events:auto;box-shadow:0 3px 10px rgba(0,0,0,.35)}
-#hub-back:active{transform:translateY(1px)}
+#mute{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:calc(62px + env(safe-area-inset-right,0px));width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,200,120,.42);background:rgba(40,18,6,.50);color:#ffe3a3;font-size:18px;pointer-events:auto;cursor:pointer}
+#hub-back{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));z-index:8;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,200,120,.38);background:rgba(40,18,6,.48);color:#ffe3a3;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+#hub-back svg{width:20px;height:20px;display:block}
+#hub-back:active{transform:scale(0.94)}
 .panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(32,14,4,.52),rgba(14,6,2,.82));z-index:5;transition:opacity .35s}
 .panel.hide{opacity:0;pointer-events:none}
 .card{width:min(88vw,380px);text-align:center;padding:26px 24px 24px;border-radius:26px;background:linear-gradient(160deg,rgba(88,42,14,.94),rgba(44,18,7,.95));border:2px solid rgba(255,204,118,.4);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 0 40px rgba(255,170,60,.12)}
@@ -40,7 +41,7 @@ button.go:active{transform:translateY(3px);box-shadow:0 2px 0 #9d5316}
 </style>
 </head>
 <body>
-<a id="hub-back" class="ui" href="../../" aria-label="Quay lại chọn game">← Chọn game</a>
+<a id="hub-back" class="ui" href="../../" aria-label="Về menu chọn game" title="Về menu chọn game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5h3V21h4a1 1 0 0 0 1-1V9.5"/></svg></a>
 <div id="hud">
   <div id="best">KỶ LỤC<span id="bestv">0</span></div>
   <div id="score">0</div>

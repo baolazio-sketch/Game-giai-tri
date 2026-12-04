@@ -108,12 +108,12 @@ export function createAiController(initialDifficulty = DEFAULT_AI_DIFFICULTY) {
       const ballOnRight = b.x > 0;
 
       // Jump to intercept high balls
-      if (ballOnRight && b.y > 2.0 && b.y < 5.3 && dist < 2.7 && p.onGround) {
+      if (ballOnRight && b.y > 2.0 && b.y < 5.6 && dist < PLAYER_R + BALL_R + 1.5 && p.onGround) {
         if (nextRand() < prof.jumpProb) input.up = true;
       }
 
       // Aerial strike or combo
-      if (ballOnRight && dist < 1.65 && p.y > PLAYER_R + 0.42 && b.y > 1.8) {
+      if (ballOnRight && dist < PLAYER_R + BALL_R + 0.45 && p.y > PLAYER_R + 0.42 && b.y > 1.8) {
         if (canCombo && nextRand() < prof.comboProb) {
           input.combo = true;
         }

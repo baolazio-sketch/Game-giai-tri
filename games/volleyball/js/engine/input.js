@@ -22,8 +22,24 @@ export function createInputManager({ touchRoot } = {}) {
   const movePadEl = touchRoot ? touchRoot.querySelector('#touch-move-zone') : null;
   const moveKnobEl = touchRoot ? touchRoot.querySelector('#touch-move-knob') : null;
 
+  function pruneStaleButtonTouches() {
+    if (!touchRoot) return;
+    const touchActive = touchRoot.classList.contains('active');
+    for (const [pointerId, action] of activeTouches.entries()) {
+      if (!touchActive) {
+        activeTouches.delete(pointerId);
+        continue;
+      }
+      const btn = touchRoot.querySelector(`[data-action="${action}"]`);
+      if (!btn || btn.disabled || btn.classList.contains('locked')) {
+        activeTouches.delete(pointerId);
+      }
+    }
+  }
+
   function syncTouchVisuals() {
     if (!touchRoot) return;
+    pruneStaleButtonTouches();
     const pressedKeys = new Set(activeTouches.values());
     touchRoot.querySelectorAll('[data-action]').forEach((btn) => {
       btn.classList.toggle('pressed', pressedKeys.has(btn.dataset.action));
@@ -37,12 +53,16 @@ export function createInputManager({ touchRoot } = {}) {
       }
       if (activeZone) {
         movePadEl.classList.add('active');
+        moveKnobEl.style.display = 'block';
+        moveKnobEl.style.visibility = 'visible';
         moveKnobEl.style.opacity = '1';
         moveKnobEl.style.left = `${activeZone.currX}px`;
         moveKnobEl.style.top = `${activeZone.currY}px`;
       } else {
         movePadEl.classList.remove('active');
         moveKnobEl.style.opacity = '0';
+        moveKnobEl.style.visibility = 'hidden';
+        moveKnobEl.style.display = 'none';
       }
     }
   }
@@ -75,7 +95,6 @@ export function createInputManager({ touchRoot } = {}) {
     if (isStart) {
       // Touch anywhere in left half:
       // Dragging left/right relative to touch start moves left/right.
-      // Also an immediate tap on the left or right half of the pad gives instant responsiveness if dragged >= 10px.
       moveZones.set(pointerId, {
         startX: localX,
         startY: localY,
@@ -97,7 +116,9 @@ export function createInputManager({ touchRoot } = {}) {
   }
 
   function onPointerDown(e) {
-    const btn = e.target.closest('[data-action]');
+    const btn = (e.target && typeof e.target.closest === 'function')
+      ? e.target.closest('[data-action]')
+      : null;
     if (btn && !btn.disabled) {
       e.preventDefault();
       if (locked) return;
@@ -108,6 +129,9 @@ export function createInputManager({ touchRoot } = {}) {
     if (movePadEl && (e.target === movePadEl || movePadEl.contains(e.target))) {
       e.preventDefault();
       if (locked) return;
+      try {
+        movePadEl.setPointerCapture?.(e.pointerId);
+      } catch (_) {}
       updateMoveZone(e.pointerId, e.clientX, e.clientY, true);
       syncTouchVisuals();
     }
@@ -141,6 +165,20 @@ export function createInputManager({ touchRoot } = {}) {
     if (changed) syncTouchVisuals();
   }
 
+  function onTouchEndOrCancel(e) {
+    if (!e.touches || e.touches.length === 0) {
+      if (activeTouches.size > 0 || moveZones.size > 0) {
+        activeTouches.clear();
+        moveZones.clear();
+        syncTouchVisuals();
+      }
+    }
+  }
+
+  function onContextMenu(e) {
+    e.preventDefault();
+  }
+
   function onVisibilityChange() {
     if (document.hidden) clearAll();
   }
@@ -148,6 +186,8 @@ export function createInputManager({ touchRoot } = {}) {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', clearAll);
+  window.addEventListener('pagehide', clearAll);
+  window.addEventListener('orientationchange', clearAll);
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   if (touchRoot) {
@@ -156,9 +196,12 @@ export function createInputManager({ touchRoot } = {}) {
     touchRoot.addEventListener('pointerup', releasePointer);
     touchRoot.addEventListener('pointercancel', releasePointer);
     touchRoot.addEventListener('lostpointercapture', releasePointer);
+    touchRoot.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', releasePointer);
     window.addEventListener('pointercancel', releasePointer);
+    window.addEventListener('touchend', onTouchEndOrCancel, { passive: true });
+    window.addEventListener('touchcancel', onTouchEndOrCancel, { passive: true });
   }
 
   function hasTouch(action) {
@@ -197,6 +240,9 @@ export function createInputManager({ touchRoot } = {}) {
         return { p1: { ...NEUTRAL }, p2: { ...NEUTRAL } };
       }
 
+      if (activeTouches.size > 0) {
+        pruneStaleButtonTouches();
+      }
       const zone = getZoneMove();
       const singlePlayer = mode !== 'pvp';
       const p1 = {
@@ -226,6 +272,8 @@ export function createInputManager({ touchRoot } = {}) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', clearAll);
+      window.removeEventListener('pagehide', clearAll);
+      window.removeEventListener('orientationchange', clearAll);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (touchRoot) {
         touchRoot.removeEventListener('pointerdown', onPointerDown);
@@ -233,9 +281,12 @@ export function createInputManager({ touchRoot } = {}) {
         touchRoot.removeEventListener('pointerup', releasePointer);
         touchRoot.removeEventListener('pointercancel', releasePointer);
         touchRoot.removeEventListener('lostpointercapture', releasePointer);
+        touchRoot.removeEventListener('contextmenu', onContextMenu);
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', releasePointer);
         window.removeEventListener('pointercancel', releasePointer);
+        window.removeEventListener('touchend', onTouchEndOrCancel);
+        window.removeEventListener('touchcancel', onTouchEndOrCancel);
       }
     }
   };

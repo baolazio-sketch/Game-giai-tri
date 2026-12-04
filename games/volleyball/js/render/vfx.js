@@ -106,7 +106,7 @@ export function createVfxManager(scene, popupContainer) {
   }
 
   // --- Ball Strike Trail Pool ---
-  const trailGeo = new THREE.SphereGeometry(BALL_R * 0.80, 12, 12);
+  const trailGeo = new THREE.SphereGeometry(BALL_R * 0.68, 12, 12);
   const trails = [];
   let trailCursor = 0;
   for (let i = 0; i < MAX_TRAILS; i++) {
@@ -138,6 +138,7 @@ export function createVfxManager(scene, popupContainer) {
   function spawnComboTrail(x, y, z, primaryHex, secondaryHex, elementStyle = 'fire') {
     spawnTrail(x, y, z, primaryHex);
     const count = Math.max(2, Math.round((elementStyle === 'snow' ? 5 : 4) * qualityScale));
+    const spread = BALL_R * 0.82;
     for (let i = 0; i < count; i++) {
       const idx = partCursor;
       partCursor = (partCursor + 1) % MAX_PARTICLES;
@@ -145,8 +146,8 @@ export function createVfxManager(scene, popupContainer) {
       const useSec = i % 2 === 1;
       tmpColor.setHex(useSec ? secondaryHex : primaryHex);
       p.active = true;
-      p.x = x + (Math.random() - 0.5) * 0.42;
-      p.y = y + (Math.random() - 0.5) * 0.42;
+      p.x = x + (Math.random() - 0.5) * spread;
+      p.y = y + (Math.random() - 0.5) * spread;
       p.z = z + (Math.random() - 0.5) * 0.22;
       if (elementStyle === 'fire') {
         p.vx = (Math.random() - 0.5) * 1.8;

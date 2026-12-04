@@ -10,7 +10,7 @@ export const NET_TOP_R = 0.16;
 
 // Invariant physics hitboxes (completely independent of visual animation frames or skins)
 export const PLAYER_R = 0.72;
-export const BALL_R = 0.50;
+export const BALL_R = 0.88;
 
 // Player movement & jump physics
 export const PLAYER_MAX_SPEED = 8.4;
@@ -40,7 +40,7 @@ export const CEILING_RESTITUTION = 0.82;
 export const NET_RESTITUTION = 0.80;
 export const PRACTICE_GROUND_RESTITUTION = 0.78;
 export const HIT_COOLDOWN = 0.11;
-export const SUBSTEP_MAX_DIST = 0.17; // <= BALL_R * 0.35
+export const SUBSTEP_MAX_DIST = 0.17; // <= BALL_R * 0.20
 export const MAX_SUBSTEPS = 8;
 
 // Anti-stuck recovery
@@ -59,7 +59,7 @@ export const SERVE_READY_DURATION = 0.55;
 export const POINT_CELEBRATION_DURATION = 1.25;
 export const PLAYER_SPAWN_X = 5.6;
 export const SERVE_X = 4.0;
-export const SERVE_Y = 5.8;
+export const SERVE_Y = 6.0;
 
 // Combo system
 export const COMBO_MAX_ENERGY = 10;

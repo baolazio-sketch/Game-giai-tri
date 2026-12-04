@@ -264,7 +264,7 @@ export function createSceneRenderer(canvas, popupContainer) {
   ballGroup.add(ballSphere);
 
   const ballAura = new THREE.Mesh(
-    new THREE.SphereGeometry(BALL_R * 1.34, 18, 18),
+    new THREE.SphereGeometry(BALL_R * 1.20, 18, 18),
     new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0, depthWrite: false })
   );
   ballGroup.add(ballAura);
@@ -292,7 +292,7 @@ export function createSceneRenderer(canvas, popupContainer) {
   p1Shadow.position.z = -0.18;
   const p2Shadow = createContactShadow(PLAYER_R * 1.14);
   p2Shadow.position.z = -0.18;
-  const ballShadow = createContactShadow(BALL_R * 1.05);
+  const ballShadow = createContactShadow(BALL_R * 0.92);
   ballShadow.position.z = 0.28;
 
   let p1Mesh = null;
@@ -311,7 +311,14 @@ export function createSceneRenderer(canvas, popupContainer) {
 
   let shakeIntensity = 0;
   let trailTimer = 0;
-  let camZBase = 17.5;
+  let isPortraitView = false;
+  let targetCamFov = 36;
+  let targetCamZ = 14.5;
+  let targetBaseCamY = 4.25;
+  let targetLookY = 2.20;
+  let currentLookY = 2.20;
+  let currentLookX = 0;
+  let initializedView = false;
 
   function addShake(amount) {
     shakeIntensity = Math.min(0.5, shakeIntensity + amount);
@@ -669,25 +676,45 @@ export function createSceneRenderer(canvas, popupContainer) {
       }
     }
 
-    if (dt > 0) {
-      const targetCamX = phys.ball.x * 0.14;
-      const targetCamY = 4.45 + Math.max(0, (phys.ball.y - 4.2) * 0.10);
-      cam.position.x += (targetCamX - cam.position.x) * Math.min(1, dt * 4.5);
-      cam.position.y += (targetCamY - cam.position.y) * Math.min(1, dt * 4.5);
-      cam.position.z = camZBase;
-
-      if (shakeIntensity > 0.001) {
-        cam.position.x += (Math.random() - 0.5) * shakeIntensity;
-        cam.position.y += (Math.random() - 0.5) * shakeIntensity;
-        shakeIntensity *= Math.pow(0.03, dt);
-      } else {
-        shakeIntensity = 0;
-      }
-      cam.lookAt(phys.ball.x * 0.10, 2.05, 0);
+    const camDt = Math.min(0.05, Math.max(0.008, rawDt || 0.016));
+    const camBlend = Math.min(1, camDt * 6.5);
+    if (Math.abs(cam.fov - targetCamFov) > 0.02) {
+      cam.fov += (targetCamFov - cam.fov) * camBlend;
+      cam.updateProjectionMatrix();
+    } else if (cam.fov !== targetCamFov) {
+      cam.fov = targetCamFov;
+      cam.updateProjectionMatrix();
     }
+
+    cam.position.z += (targetCamZ - cam.position.z) * camBlend;
+
+    const visibleHalfW = cam.position.z * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect;
+    const maxPan = Math.max(0, COURT_HALF_W + 0.55 - visibleHalfW);
+    const panWeight = isPortraitView ? 0.52 : 0.14;
+    const targetCamX = Math.max(-maxPan, Math.min(maxPan, phys.ball.x * panWeight));
+    const targetCamY = targetBaseCamY + Math.max(0, (phys.ball.y - 4.4) * (isPortraitView ? 0.08 : 0.10));
+
+    cam.position.x += (targetCamX - cam.position.x) * Math.min(1, camDt * 5.0);
+    cam.position.y += (targetCamY - cam.position.y) * Math.min(1, camDt * 5.0);
+
+    const targetLookX = isPortraitView ? targetCamX * 0.85 : phys.ball.x * 0.10;
+    currentLookX += (targetLookX - currentLookX) * Math.min(1, camDt * 5.5);
+    currentLookY += (targetLookY - currentLookY) * camBlend;
+
+    let shakeX = 0;
+    let shakeY = 0;
+    if (dt > 0 && shakeIntensity > 0.001) {
+      shakeX = (Math.random() - 0.5) * shakeIntensity;
+      shakeY = (Math.random() - 0.5) * shakeIntensity;
+      shakeIntensity *= Math.pow(0.03, dt);
+    } else if (dt > 0) {
+      shakeIntensity = 0;
+    }
+
+    cam.lookAt(currentLookX + shakeX, currentLookY + shakeY, 0);
   }
 
-  function resize() {
+  function resize(immediate = !initializedView) {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const maxDpr = graphicsQuality === 'low' ? 1 : 2;
@@ -695,17 +722,36 @@ export function createSceneRenderer(canvas, popupContainer) {
     renderer.setSize(w, h, false);
     const asp = w / Math.max(1, h);
     cam.aspect = asp;
-    // Larger character/court framing across desktop, mobile landscape, and mobile portrait
-    cam.fov = asp < 0.9 ? 46 : 36;
-    const halfTanV = Math.tan((cam.fov * Math.PI) / 360);
-    const halfTanH = halfTanV * Math.max(0.25, asp);
-    const neededHalfW = COURT_HALF_W + 0.45;
-    const zForWidth = neededHalfW / halfTanH;
-    const zForHeight = 4.9 / halfTanV;
-    camZBase = Math.max(13.8, zForWidth, zForHeight);
-    cam.position.y = 4.45;
-    cam.position.z = camZBase;
-    cam.lookAt(0, 2.05, 0);
+    isPortraitView = asp < 0.95;
+
+    if (isPortraitView) {
+      // Dedicated Portrait Mode: enlarge court & characters cleanly into the middle 50%
+      targetCamFov = 42;
+      const halfTanV = Math.tan((targetCamFov * Math.PI) / 360);
+      const halfTanH = halfTanV * Math.max(0.28, asp);
+      const neededHalfW = 5.95;
+      targetCamZ = Math.max(18.0, neededHalfW / halfTanH, 5.4 / halfTanV);
+      targetBaseCamY = 4.65;
+      targetLookY = 2.55;
+    } else {
+      // Dedicated Wide Landscape Mode: expand full court horizontally across available screen width
+      targetCamFov = asp > 1.85 ? 34 : 36;
+      const halfTanV = Math.tan((targetCamFov * Math.PI) / 360);
+      const halfTanH = halfTanV * Math.max(0.5, asp);
+      const neededHalfW = COURT_HALF_W + 0.30;
+      targetCamZ = Math.max(11.6, neededHalfW / halfTanH, 4.10 / halfTanV);
+      targetBaseCamY = 4.25;
+      targetLookY = 2.20;
+    }
+
+    if (immediate) {
+      cam.fov = targetCamFov;
+      cam.position.y = targetBaseCamY;
+      cam.position.z = targetCamZ;
+      currentLookY = targetLookY;
+      cam.lookAt(currentLookX, currentLookY, 0);
+      initializedView = true;
+    }
     cam.updateProjectionMatrix();
   }
 

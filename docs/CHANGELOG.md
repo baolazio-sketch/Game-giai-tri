@@ -4,6 +4,16 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Game UI Optimization — Portrait/Landscape, 2x Ball, iOS Touch & Home Icon] — 2026-12-04
+### Thay đổi
+- **Volleyball Portrait 25% / 50% / 25% & Zoom sân (`css/style.css`, `js/render/renderer.js`)**: Tách riêng `@media (orientation: portrait)` — 25% trên cho bảng tỷ số/combo/menu, 50% giữa zoom cận cảnh nhân vật & sân đấu, 25% dưới cho nút cảm ứng.
+- **Volleyball Landscape toàn màn hình riêng biệt & Chuyển đổi mượt mà (`css/style.css`, `js/render/renderer.js`, `js/main.js`)**: Tách riêng `@media (orientation: landscape)` dùng hết bề rộng/cao màn hình (không dùng viền đen hay tỷ lệ dọc ép sang ngang), đồng bộ `data-orientation`, xử lý `orientationchange`/`visualViewport`, và nội suy mượt `cam.fov`/`cam.position` + CSS transition `0.24s` khi xoay màn hình.
+- **Tăng kích thước bóng ~2× (`js/config.js`, `js/engine/ai.js`, `js/render/vfx.js`, `js/render/renderer.js`)**: Tăng `BALL_R` lên `0.88` (đồng bộ va chạm 120Hz, AI reach & vệt hạt VFX/aura/bóng đổ) mà vẫn giữ nguyên 100% tỷ lệ gốc 1:1 không bị kéo dãn.
+- **Sửa lỗi dính nút cảm ứng trên iOS (`js/engine/input.js`, `css/style.css`)**: Bổ sung `pruneStaleButtonTouches()`, ẩn dứt điểm `#touch-move-knob` (`display: none; visibility: hidden; opacity: 0;`), xử lý `touchend`/`touchcancel` toàn cục khi không còn ngón chạm, chặn `contextmenu`, xóa hover dính bằng `@media (hover: hover) and (pointer: fine)` và gỡ `backdrop-filter` trên `.t-btn`.
+- **Thiết kế lại nút Home cho Tháp Bánh 3D (`games/thap-banh-3d/index.html`)**: Thay pill text bằng nút icon Home SVG gọn `40×40px` ở góc trên bên phải, dịch nút âm thanh sang trái vừa khít, không thay đổi logic game.
+
+---
+
 ## [Random Picker & Default-Collapsed Character Grid] — 2026-12-04
 ### Thay đổi
 - **Ẩn danh sách nhân vật mặc định (`games/volleyball/index.html`, `css/style.css`, `js/render/ui.js`)**: `#char-picker-panel` mặc định ẩn gọn (`charsExpanded = false`), thay bằng thanh tóm tắt `#char-summary` hiển thị nhân vật P1 & P2/Máy và nút `#btn-toggle-chars` (`👤 Chọn nhân vật ▾` / `👤 Ẩn nhân vật ▴`) để mở/đóng danh sách 20 nhân vật khi cần.

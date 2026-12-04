@@ -422,9 +422,29 @@ function onKeyDownGlobal(e) {
   }
 }
 
-function onResize() {
-  sceneRenderer.resize();
+const orientationTimers = new Set();
+
+function syncOrientationAttr() {
+  document.documentElement.dataset.orientation =
+    window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait';
+}
+
+function onResize(immediate = false) {
+  syncOrientationAttr();
+  sceneRenderer.resize(immediate);
   ui.updateFromMatch(match.state);
+}
+
+function onOrientationChange() {
+  input.clearAll();
+  onResize(false);
+  [120, 320].forEach((delay) => {
+    const id = setTimeout(() => {
+      orientationTimers.delete(id);
+      onResize(false);
+    }, delay);
+    orientationTimers.add(id);
+  });
 }
 
 function onVisibilityChange() {
@@ -439,10 +459,22 @@ function onVisibilityChange() {
   loop.resetTiming();
 }
 
+const onViewportResize = () => onResize(false);
 document.addEventListener('keydown', onKeyDownGlobal, true);
-window.addEventListener('resize', onResize);
+window.addEventListener('resize', onViewportResize);
+window.addEventListener('orientationchange', onOrientationChange);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', onViewportResize);
+}
 document.addEventListener('visibilitychange', onVisibilityChange);
 window.addEventListener('pagehide', () => {
+  orientationTimers.forEach((id) => clearTimeout(id));
+  orientationTimers.clear();
+  window.removeEventListener('resize', onViewportResize);
+  window.removeEventListener('orientationchange', onOrientationChange);
+  if (window.visualViewport) {
+    window.visualViewport.removeEventListener('resize', onViewportResize);
+  }
   loop.stop();
   online.cleanup();
   input.dispose();
@@ -450,7 +482,7 @@ window.addEventListener('pagehide', () => {
   sceneRenderer.dispose();
 });
 
-onResize();
+onResize(true);
 syncPauseAndInputLock();
 ui.updateFromMatch(match.state);
 loop.start();

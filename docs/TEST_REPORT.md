@@ -8,6 +8,16 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Tối ưu UI Portrait/Landscape, Bóng 2×, Touch iOS & Home Icon Tháp Bánh (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5 với `BALL_R = 0.88`, `node --check`, `IOS_GHOST_TOUCH_UNIT_VERIFIED_OK`):** **PASS 100%**.
+- **Trình duyệt thật (`390×844` Portrait ↔ `844×390` Landscape & `1280×800`, `0` console error):**
+  - **Portrait `390×844`**: Top HUD (`y+h <= 146 <= 212px`), Middle 50% sân & nhân vật + bóng ~2× lớn rõ nét, Bottom Touch (`y >= 682 >= 630px`), **0** tràn ngang (**PASS**).
+  - **Xoay ngang `390×844 → 844×390 → 390×844`**: `data-orientation` cập nhật mượt, Landscape HUD gọn trong `73px` trên cùng, sân rộng hết màn hình không viền đen, `#hud-timer` đếm liên tục (`00:09 → 00:18`), xoay lại Portrait phục hồi chuẩn (**PASS**).
+  - **Chống dính nút cảm ứng**: Thả `.t-action` nhả class `.pressed` ngay; thả kéo `#touch-move-zone` ẩn dứt điểm `#touch-move-knob` (`isVisible: false`) (**PASS**).
+  - **Tháp Bánh 3D**: Nút `#hub-back` (`42×42`, SVG Home, không chữ, `href="../../"`) đặt gọn góc trên phải bên phải `#mute` (`6px` khoảng cách, không chồng lấn), bấm `CHƠI` vào game mượt (**PASS**).
+
+---
+
 ## Báo cáo Kiểm thử Chọn Ngẫu nhiên & Ẩn/Hiện Nhân vật (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check`):** **PASS 100%**.
 - **Trình duyệt thật (`1280×800` & `390×844`, `0` console error):**
