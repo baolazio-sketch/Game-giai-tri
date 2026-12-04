@@ -1,0 +1,190 @@
+:root {
+  --bg: #120e1a;
+  --surface: #1e182b;
+  --surface-hover: #282039;
+  --border: rgba(255, 255, 255, 0.1);
+  --text: #f8f5ff;
+  --muted: #b8adc9;
+  --accent-default: #ffb347;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  min-height: 100%;
+  overflow-x: hidden;
+  background:
+    radial-gradient(circle at 15% 15%, rgba(255, 179, 71, 0.12), transparent 40%),
+    radial-gradient(circle at 85% 20%, rgba(56, 189, 248, 0.12), transparent 42%),
+    var(--bg);
+  color: var(--text);
+  font-family: 'Baloo 2', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding:
+    max(32px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(40px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+
+.hub-header {
+  text-align: center;
+  width: 100%;
+  max-width: 720px;
+  margin-bottom: 32px;
+}
+
+.hub-header h1 {
+  font-size: clamp(30px, 5vw, 46px);
+  font-weight: 800;
+  line-height: 1.15;
+  margin-bottom: 6px;
+  background: linear-gradient(135deg, #ffe3a3, #7dd3fc);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hub-header p {
+  color: var(--muted);
+  font-size: clamp(15px, 2.5vw, 17px);
+  line-height: 1.4;
+}
+
+.hub-main {
+  width: 100%;
+  max-width: 1020px;
+  flex: 1;
+}
+
+.game-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.game-card {
+  --card-accent: var(--accent-default);
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.game-card:hover,
+.game-card:focus-visible {
+  transform: translateY(-4px);
+  background: var(--surface-hover);
+  border-color: var(--card-accent);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.38);
+  outline: none;
+}
+
+.card-thumb-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #0d0a14;
+  border-bottom: 1px solid var(--border);
+}
+
+.card-thumb {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform 0.25s ease;
+}
+
+.game-card:hover .card-thumb {
+  transform: scale(1.03);
+}
+
+.card-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.card-title {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-play {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card-accent) 18%, transparent);
+  color: var(--card-accent);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 45%, transparent);
+}
+
+.card-desc {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hub-footer {
+  margin-top: 36px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.42);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .hub-header {
+    margin-bottom: 22px;
+  }
+
+  .game-grid {
+    gap: 16px;
+  }
+
+  .card-body {
+    padding: 14px 15px 16px;
+  }
+
+  .card-title {
+    font-size: 20px;
+  }
+}

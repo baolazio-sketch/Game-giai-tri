@@ -1,0 +1,1824 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Bóng Chuyền Chibi 3D</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --border: rgba(255, 255, 255, 0.14);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --gold: #facc15;
+    --pink: #fb7185;
+    --cyan: #2dd4bf;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Baloo 2', system-ui, -apple-system, sans-serif;
+    touch-action: none;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  canvas#gl {
+    display: block;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Top Bar */
+  #topbar {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .top-group {
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .pill-btn {
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+
+  .pill-btn:hover {
+    background: rgba(30, 41, 59, 0.92);
+    transform: translateY(-1px);
+  }
+
+  /* 3D HUD Overlay */
+  #hud {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  #hud-score {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+
+  .score-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    font-size: clamp(30px, 5vw, 46px);
+    font-weight: 800;
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 3px 0 rgba(15, 23, 42, 0.8), 0 0 24px rgba(250, 204, 21, 0.45);
+  }
+
+  .p-name-tag {
+    font-size: 14px;
+    font-weight: 800;
+    color: #fef08a;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #hud-timer {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 3px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 800;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    transition: background 0.25s ease, transform 0.2s ease;
+  }
+
+  #hud-timer.fast {
+    background: rgba(234, 88, 12, 0.88);
+  }
+
+  #hud-timer.hyper {
+    background: rgba(220, 38, 38, 0.92);
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.65);
+  }
+
+  /* Floating Popups like Thap Banh 3D */
+  #popups {
+    position: fixed;
+    inset: 0;
+    z-index: 12;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .pop {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-weight: 800;
+    white-space: nowrap;
+    text-align: center;
+    animation: popUp 1.05s ease-out forwards;
+    text-shadow: 0 3px 0 rgba(15, 23, 42, 0.85), 0 0 22px rgba(255, 190, 60, 0.8);
+  }
+
+  .pop.hit {
+    color: #ffffff;
+    font-size: 24px;
+  }
+
+  .pop.combo {
+    color: #fde047;
+    font-size: 38px;
+    text-shadow: 0 3px 0 #9a3412, 0 0 28px rgba(250, 204, 21, 0.95);
+  }
+
+  .pop.speed {
+    color: #fb7185;
+    font-size: 40px;
+    text-shadow: 0 3px 0 #4c0519, 0 0 28px rgba(251, 113, 133, 0.95);
+  }
+
+  @keyframes popUp {
+    0%   { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
+    18%  { opacity: 1; transform: translate(-50%, -65%) scale(1.12); }
+    100% { opacity: 0; transform: translate(-50%, -150%) scale(0.95); }
+  }
+
+  /* Center Banner for Pause / Gameover */
+  #center-status {
+    position: fixed;
+    inset: 0;
+    z-index: 14;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(4px);
+    text-align: center;
+    padding: 20px;
+  }
+
+  #center-status.show {
+    display: flex;
+  }
+
+  #center-status h2 {
+    font-size: clamp(32px, 6vw, 52px);
+    font-weight: 800;
+    color: #fde047;
+    text-shadow: 0 4px 0 rgba(15, 23, 42, 0.9), 0 0 30px rgba(250, 204, 21, 0.6);
+  }
+
+  #center-status p {
+    font-size: 18px;
+    color: #e2e8f0;
+    margin-top: 8px;
+  }
+
+  /* Touch Controls */
+  #touch-controls {
+    position: fixed;
+    inset: 0;
+    z-index: 16;
+    pointer-events: none;
+    display: none;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+
+  #touch-controls.active {
+    display: flex;
+  }
+
+  .pad-left {
+    display: grid;
+    grid-template-columns: 56px 56px 56px;
+    grid-template-rows: 52px 52px;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .pad-right {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    pointer-events: auto;
+  }
+
+  .t-btn {
+    border: 2px solid rgba(255, 255, 255, 0.38);
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(6px);
+    color: #fff;
+    font-family: inherit;
+    font-weight: 800;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+    transition: transform 0.06s ease, background 0.06s ease;
+  }
+
+  .t-btn.pressed {
+    transform: scale(0.9);
+    background: rgba(250, 204, 21, 0.5);
+    border-color: var(--gold);
+  }
+
+  .t-up { grid-column: 2; grid-row: 1; }
+  .t-left { grid-column: 1; grid-row: 2; }
+  .t-down { grid-column: 2; grid-row: 2; }
+  .t-right { grid-column: 3; grid-row: 2; }
+
+  .t-combo {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    font-size: 14px;
+    flex-direction: column;
+    line-height: 1.1;
+    background: rgba(251, 113, 133, 0.6);
+    border-color: rgba(255, 255, 255, 0.6);
+  }
+
+  .t-combo.pressed {
+    background: rgba(251, 113, 133, 0.95);
+  }
+
+  .t-jump-big {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    font-size: 13px;
+    flex-direction: column;
+    line-height: 1.1;
+    background: rgba(45, 212, 191, 0.52);
+  }
+
+  /* Modal / Lobby Overlay */
+  #overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
+  }
+
+  #overlay.hidden {
+    display: none;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 560px;
+    background: #1e293b;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 24px;
+    padding: 22px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+
+  .modal-header {
+    text-align: center;
+    margin-bottom: 14px;
+  }
+
+  .modal-header h1 {
+    font-size: 28px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #fde047, #fb7185);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    line-height: 1.2;
+  }
+
+  .modal-header p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .privacy-note {
+    background: rgba(45, 212, 191, 0.1);
+    border: 1px solid rgba(45, 212, 191, 0.28);
+    color: #99f6e4;
+    font-size: 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+
+  .section-label {
+    font-size: 13px;
+    font-weight: 800;
+    color: #cbd5e1;
+    margin: 12px 0 6px;
+    display: block;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    background: #0f172a;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    padding: 10px 14px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    outline: none;
+  }
+
+  input[type="text"]:focus {
+    border-color: var(--gold);
+  }
+
+  .char-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+
+  .char-card {
+    background: #0f172a;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    padding: 8px 4px;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+
+  .char-card:hover { transform: translateY(-2px); }
+  .char-card.selected {
+    border-color: var(--gold);
+    background: rgba(250, 204, 21, 0.12);
+  }
+
+  .char-dot {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    margin: 0 auto 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,0.22);
+  }
+
+  .char-name {
+    font-size: 11px;
+    font-weight: 800;
+    color: #e2e8f0;
+    line-height: 1.1;
+  }
+
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .mode-tab {
+    background: #0f172a;
+    border: 2px solid rgba(255,255,255,0.1);
+    color: #cbd5e1;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    padding: 10px 6px;
+    border-radius: 12px;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .mode-tab.active {
+    border-color: var(--cyan);
+    background: rgba(45, 212, 191, 0.14);
+    color: #fff;
+  }
+
+  .sub-panel {
+    margin-top: 12px;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 12px;
+  }
+
+  .diff-row { display: flex; gap: 8px; }
+  .diff-btn {
+    flex: 1;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: #1e293b;
+    color: #cbd5e1;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .diff-btn.active {
+    background: var(--gold);
+    color: #1e293b;
+    border-color: var(--gold);
+  }
+
+  .p2p-box { display: flex; flex-direction: column; gap: 10px; }
+  .p2p-status { font-size: 13px; color: var(--gold); font-weight: 700; min-height: 20px; }
+
+  .primary-btn {
+    width: 100%;
+    margin-top: 14px;
+    padding: 12px 18px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #facc15, #fb923c);
+    color: #1e1b4b;
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(250, 204, 21, 0.35);
+  }
+  .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .secondary-btn {
+    padding: 9px 14px;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 12px;
+    background: #334155;
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .controls-hint {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+    text-align: center;
+  }
+
+  @media (max-width: 600px) {
+    .char-grid { grid-template-columns: repeat(3, 1fr); }
+    .pad-left {
+      grid-template-columns: 48px 48px 48px;
+      grid-template-rows: 46px 46px;
+      gap: 6px;
+    }
+    .t-combo { width: 70px; height: 70px; font-size: 12px; }
+    .t-jump-big { width: 56px; height: 56px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+
+  <div id="topbar">
+    <div class="top-group">
+      <a class="pill-btn" href="../../">← Menu Game</a>
+      <button class="pill-btn" id="btn-lobby" type="button">⚙️ Phòng / Chế độ</button>
+    </div>
+    <div class="top-group">
+      <button class="pill-btn" id="btn-touch-toggle" type="button">🎮 Nút cảm ứng</button>
+      <button class="pill-btn" id="btn-sound" type="button">🔊 Âm thanh</button>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div id="hud-score">
+      <div class="score-row">
+        <span class="p-name-tag" id="hud-p1-name">Người chơi</span>
+        <span id="hud-score-num">0 : 0</span>
+        <span class="p-name-tag" id="hud-p2-name">BOT</span>
+      </div>
+      <div id="hud-timer">⏱ 30s • 1.0x</div>
+    </div>
+  </div>
+
+  <div id="popups"></div>
+
+  <div id="center-status">
+    <h2 id="center-title">TẠM DỪNG</h2>
+    <p id="center-sub">Bấm ESC để tiếp tục</p>
+  </div>
+
+  <div id="touch-controls">
+    <div class="pad-left">
+      <button class="t-btn t-up" data-key="up" type="button">▲</button>
+      <button class="t-btn t-left" data-key="left" type="button">◀</button>
+      <button class="t-btn t-down" data-key="down" type="button">▼</button>
+      <button class="t-btn t-right" data-key="right" type="button">▶</button>
+    </div>
+    <div class="pad-right">
+      <button class="t-btn t-jump-big" data-key="up" type="button">NHẢY</button>
+      <button class="t-btn t-combo" data-key="action" type="button">⚡<br>COMBO</button>
+    </div>
+  </div>
+
+  <div id="overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h1>🏐 Bóng Chuyền Chibi 3D</h1>
+        <p>Đồ họa 3D hiệu ứng rực rỡ • 30 giây tăng tốc x2 • Đấu BOT &amp; Online P2P</p>
+      </div>
+
+      <div class="privacy-note">
+        🔒 Riêng tư: Chỉ cần đặt tên hiển thị. Không lưu ID, mật khẩu hay cookie trình duyệt.
+      </div>
+
+      <label class="section-label" for="player-name">Tên của bạn</label>
+      <input id="player-name" type="text" maxlength="14" placeholder="Nhập tên (vd: PikaPro)" value="Người chơi">
+
+      <span class="section-label">Chọn nhân vật Chibi 3D</span>
+      <div class="char-grid" id="char-grid"></div>
+
+      <span class="section-label">Chế độ chơi</span>
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="bot" type="button">🤖 Đấu BOT</button>
+        <button class="mode-tab" data-mode="local" type="button">👥 2P Cùng Máy</button>
+        <button class="mode-tab" data-mode="p2p" type="button">🌐 Online P2P</button>
+      </div>
+
+      <div class="sub-panel" id="panel-bot">
+        <span class="section-label" style="margin-top:0">Độ khó của BOT</span>
+        <div class="diff-row">
+          <button class="diff-btn" data-diff="easy" type="button">Dễ</button>
+          <button class="diff-btn active" data-diff="normal" type="button">Vừa</button>
+          <button class="diff-btn" data-diff="hard" type="button">Khó</button>
+        </div>
+      </div>
+
+      <div class="sub-panel" id="panel-local" style="display:none">
+        <p style="font-size:13px;color:#cbd5e1;line-height:1.5">
+          <strong>Người 1 (Trái):</strong> A / D di chuyển • W nhảy • S / Space đập combo &amp; lướt.<br>
+          <strong>Người 2 (Phải):</strong> ◀ / ▶ di chuyển • ▲ nhảy • ▼ / Enter đập combo &amp; lướt.
+        </p>
+      </div>
+
+      <div class="sub-panel" id="panel-p2p" style="display:none">
+        <div class="p2p-box">
+          <div class="input-row">
+            <button class="secondary-btn" id="btn-create-room" type="button" style="flex:1">✨ Tạo phòng mới</button>
+            <button class="secondary-btn" id="btn-copy-link" type="button" disabled>🔗 Copy Link</button>
+          </div>
+          <div class="input-row">
+            <input id="room-code-input" type="text" maxlength="10" placeholder="Nhập mã phòng bạn bè (vd: AB12CD)">
+            <button class="secondary-btn" id="btn-join-room" type="button">Vào phòng</button>
+          </div>
+          <div class="p2p-status" id="p2p-status">Tạo phòng để lấy mã hoặc nhập mã phòng để kết nối P2P.</div>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="btn-start" type="button">BẮT ĐẦU TRẬN ĐẤU!</button>
+
+      <div class="controls-hint">
+        <strong>Mẹo:</strong> Nhảy + bấm <strong>COMBO (Space / Enter / S)</strong> khi gần bóng để đập sấm sét 3D! Bấm hướng + Combo dưới đất để lướt cứu bóng.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // --- Characters ---
+  const CHARACTERS = [
+    { id: 'thunder', name: 'Sấm Vàng', body: 0xfacc15, hex: '#facc15', cheek: 0xef4444, accent: 0xca8a04, ear: 'pointy', emoji: '⚡' },
+    { id: 'fire',    name: 'Lửa Đỏ',   body: 0xfb923c, hex: '#fb923c', cheek: 0xfde047, accent: 0xc2410c, ear: 'horn',   emoji: '🔥' },
+    { id: 'water',   name: 'Nước Xanh',body: 0x38bdf8, hex: '#38bdf8', cheek: 0xfda4af, accent: 0x0369a1, ear: 'round',  emoji: '💧' },
+    { id: 'leaf',    name: 'Lá Mầm',   body: 0x4ade80, hex: '#4ade80', cheek: 0xfb7185, accent: 0x15803d, ear: 'leaf',   emoji: '🌿' },
+    { id: 'cloud',   name: 'Mèo Mây',  body: 0xf8fafc, hex: '#f8fafc', cheek: 0xf472b6, accent: 0x94a3b8, ear: 'cat',    emoji: '☁️' }
+  ];
+
+  // --- Virtual Physics Constants (3D units: x in [-9, 9], y in [0, 10]) ---
+  const COURT_HALF_W = 8.6;
+  const NET_H = 2.45;
+  const NET_HALF_THICK = 0.16;
+  const PLAYER_R = 0.72;
+  const BALL_R = 0.52;
+  const GRAVITY = 28.5;
+  const ROUND_DURATION = 30;
+
+  // --- Audio Synth ---
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx && AudioCtx) audioCtx = new AudioCtx();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playTone(freq, dur, type = 'sine', vol = 0.14, slideTo = null) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+
+  const sfx = {
+    hit()   { playTone(320, 0.09, 'triangle', 0.16, 480); },
+    smash() { playTone(580, 0.17, 'sawtooth', 0.16, 160); },
+    jump()  { playTone(260, 0.11, 'sine', 0.11, 450); },
+    land()  { playTone(140, 0.07, 'sine', 0.09, 90); },
+    dive()  { playTone(210, 0.12, 'triangle', 0.12, 130); },
+    speed() { playTone(520, 0.12, 'square', 0.1, 780); setTimeout(() => playTone(780, 0.16, 'square', 0.1, 1040), 110); },
+    score() { playTone(440, 0.12, 'triangle', 0.15, 660); setTimeout(() => playTone(660, 0.22, 'triangle', 0.15, 880), 110); },
+    win()   { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.18, 'triangle', 0.15), i * 110)); }
+  };
+
+  // --- DOM ---
+  const glCanvas = document.getElementById('gl');
+  const overlay = document.getElementById('overlay');
+  const charGrid = document.getElementById('char-grid');
+  const playerNameInput = document.getElementById('player-name');
+  const btnStart = document.getElementById('btn-start');
+  const btnLobby = document.getElementById('btn-lobby');
+  const btnSound = document.getElementById('btn-sound');
+  const btnTouchToggle = document.getElementById('btn-touch-toggle');
+  const touchControls = document.getElementById('touch-controls');
+  const panelBot = document.getElementById('panel-bot');
+  const panelLocal = document.getElementById('panel-local');
+  const panelP2P = document.getElementById('panel-p2p');
+  const btnCreateRoom = document.getElementById('btn-create-room');
+  const btnCopyLink = document.getElementById('btn-copy-link');
+  const btnJoinRoom = document.getElementById('btn-join-room');
+  const roomCodeInput = document.getElementById('room-code-input');
+  const p2pStatus = document.getElementById('p2p-status');
+  const hudP1Name = document.getElementById('hud-p1-name');
+  const hudP2Name = document.getElementById('hud-p2-name');
+  const hudScoreNum = document.getElementById('hud-score-num');
+  const hudTimer = document.getElementById('hud-timer');
+  const popupsEl = document.getElementById('popups');
+  const centerStatus = document.getElementById('center-status');
+  const centerTitle = document.getElementById('center-title');
+  const centerSub = document.getElementById('center-sub');
+
+  // --- Session-only Config ---
+  const config = {
+    mode: 'bot',
+    diff: 'normal',
+    p1Char: 0,
+    p2Char: 1,
+    p1Name: 'Người chơi',
+    p2Name: 'BOT Chibi',
+    winTarget: 5
+  };
+
+  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  let showTouch = isTouchDevice;
+  function updateTouchUI() {
+    touchControls.classList.toggle('active', showTouch && overlay.classList.contains('hidden'));
+    btnTouchToggle.textContent = showTouch ? '🎮 Ẩn nút' : '🎮 Nút cảm ứng';
+  }
+
+  // --- Character Grid ---
+  CHARACTERS.forEach((c, idx) => {
+    const el = document.createElement('div');
+    el.className = 'char-card' + (idx === 0 ? ' selected' : '');
+    el.innerHTML = `<div class="char-dot" style="background:${c.hex}">${c.emoji}</div><div class="char-name">${c.name}</div>`;
+    el.addEventListener('click', () => {
+      document.querySelectorAll('.char-card').forEach(x => x.classList.remove('selected'));
+      el.classList.add('selected');
+      config.p1Char = idx;
+      config.p2Char = (idx + 1) % CHARACTERS.length;
+      rebuildChibiMeshes();
+      if (p2p.conn && p2p.conn.open && p2p.role === 'guest') {
+        p2p.conn.send({ type: 'hello', name: getSafeName(), charIdx: config.p1Char });
+      }
+    });
+    charGrid.appendChild(el);
+  });
+
+  function getSafeName() {
+    const v = (playerNameInput.value || '').trim().slice(0, 14);
+    return v || 'Người chơi';
+  }
+
+  // --- Mode & Difficulty Tabs ---
+  document.querySelectorAll('.mode-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      config.mode = tab.dataset.mode;
+      panelBot.style.display = config.mode === 'bot' ? 'block' : 'none';
+      panelLocal.style.display = config.mode === 'local' ? 'block' : 'none';
+      panelP2P.style.display = config.mode === 'p2p' ? 'block' : 'none';
+      if (config.mode === 'p2p') {
+        btnStart.disabled = !(p2p.conn && p2p.conn.open && p2p.role === 'host');
+        btnStart.textContent = p2p.role === 'guest' ? 'ĐANG CHỜ CHỦ PHÒNG...' : 'BẮT ĐẦU TRẬN ĐẤU!';
+      } else {
+        btnStart.disabled = false;
+        btnStart.textContent = 'BẮT ĐẦU TRẬN ĐẤU!';
+      }
+    });
+  });
+
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      config.diff = btn.dataset.diff;
+    });
+  });
+
+  btnSound.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    btnSound.textContent = soundEnabled ? '🔊 Âm thanh' : '🔇 Tắt tiếng';
+  });
+
+  btnTouchToggle.addEventListener('click', () => {
+    showTouch = !showTouch;
+    updateTouchUI();
+  });
+
+  btnLobby.addEventListener('click', () => {
+    state.running = false;
+    centerStatus.classList.remove('show');
+    overlay.classList.remove('hidden');
+    updateTouchUI();
+  });
+
+  // --- Input Handling ---
+  const keysDown = new Set();
+  const touchInput = { left: false, right: false, up: false, down: false, action: false };
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      if (overlay.classList.contains('hidden')) e.preventDefault();
+    }
+    keysDown.add(e.code);
+    if (e.code === 'Escape' && overlay.classList.contains('hidden') && state.phase !== 'gameover') {
+      state.paused = !state.paused;
+      centerTitle.textContent = '⏸ TẠM DỪNG';
+      centerSub.textContent = 'Bấm ESC để tiếp tục';
+      centerStatus.classList.toggle('show', state.paused);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => keysDown.delete(e.code));
+
+  document.querySelectorAll('.t-btn').forEach(btn => {
+    const key = btn.dataset.key;
+    const setPressed = (val) => {
+      touchInput[key] = val;
+      btn.classList.toggle('pressed', val);
+    };
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); setPressed(true); });
+    btn.addEventListener('pointerup', (e) => { e.preventDefault(); setPressed(false); });
+    btn.addEventListener('pointercancel', () => setPressed(false));
+    btn.addEventListener('pointerleave', () => setPressed(false));
+  });
+
+  function readP1Input() {
+    return {
+      left:   keysDown.has('KeyA') || (config.mode !== 'local' && keysDown.has('ArrowLeft')) || touchInput.left,
+      right:  keysDown.has('KeyD') || (config.mode !== 'local' && keysDown.has('ArrowRight')) || touchInput.right,
+      up:     keysDown.has('KeyW') || (config.mode !== 'local' && keysDown.has('ArrowUp')) || touchInput.up,
+      down:   keysDown.has('KeyS') || (config.mode !== 'local' && keysDown.has('ArrowDown')) || touchInput.down,
+      action: keysDown.has('Space') || keysDown.has('KeyJ') || keysDown.has('KeyZ') || touchInput.action
+    };
+  }
+
+  function readP2LocalInput() {
+    return {
+      left:   keysDown.has('ArrowLeft'),
+      right:  keysDown.has('ArrowRight'),
+      up:     keysDown.has('ArrowUp'),
+      down:   keysDown.has('ArrowDown'),
+      action: keysDown.has('Enter') || keysDown.has('NumpadEnter') || keysDown.has('Slash')
+    };
+  }
+
+  // --- Three.js 3D Scene (styled like Thap Banh 3D) ---
+  const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x5ec6ff);
+  scene.fog = new THREE.FogExp2(0x8bd8ff, 0.014);
+
+  const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 160);
+  const baseCamPos = new THREE.Vector3(0, 5.4, 17.5);
+  cam.position.copy(baseCamPos);
+  cam.lookAt(0, 2.3, 0);
+
+  // Lighting (Warm sunlit beach + soft shadows)
+  scene.add(new THREE.HemisphereLight(0xfff4d6, 0x3b6e8c, 0.72));
+  const sunLight = new THREE.DirectionalLight(0xffe4b5, 1.35);
+  sunLight.position.set(7, 15, 10);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.camera.left = -12;
+  sunLight.shadow.camera.right = 12;
+  sunLight.shadow.camera.top = 10;
+  sunLight.shadow.camera.bottom = -4;
+  sunLight.shadow.camera.near = 2;
+  sunLight.shadow.camera.far = 38;
+  sunLight.shadow.bias = -0.0005;
+  scene.add(sunLight);
+
+  const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.45);
+  rimLight.position.set(-8, 6, -8);
+  scene.add(rimLight);
+
+  // Beach Ground & Ocean
+  const sandGeo = new THREE.BoxGeometry(26, 1.2, 11);
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xf6d37c, roughness: 0.88, metalness: 0.02 });
+  const sandMesh = new THREE.Mesh(sandGeo, sandMat);
+  sandMesh.position.set(0, -0.6, 0);
+  sandMesh.receiveShadow = true;
+  scene.add(sandMesh);
+
+  // Court border lines
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+  const courtLine = new THREE.Mesh(new THREE.BoxGeometry(COURT_HALF_W * 2, 0.03, 0.14), lineMat);
+  courtLine.position.set(0, 0.015, 2.2);
+  courtLine.receiveShadow = true;
+  scene.add(courtLine);
+
+  const courtLineBack = courtLine.clone();
+  courtLineBack.position.z = -2.2;
+  scene.add(courtLineBack);
+
+  const centerLine = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 4.5), lineMat);
+  centerLine.position.set(0, 0.015, 0);
+  scene.add(centerLine);
+
+  // Ocean backdrop
+  const oceanMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(140, 60),
+    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35, metalness: 0.15 })
+  );
+  oceanMesh.rotation.x = -Math.PI / 2;
+  oceanMesh.position.set(0, -0.45, -30);
+  scene.add(oceanMesh);
+
+  // Sun sphere in sky
+  const sunMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(2.4, 24, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
+  sunMesh.position.set(16, 12, -32);
+  scene.add(sunMesh);
+
+  // Net (3D posts + tape + mesh grid)
+  const netGroup = new THREE.Group();
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 });
+  [-2.3, 2.3].forEach(z => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, NET_H + 0.25, 12), postMat);
+    post.position.set(0, (NET_H + 0.25) / 2, z);
+    post.castShadow = true;
+    netGroup.add(post);
+  });
+  const topTape = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.16, 4.7),
+    new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
+  );
+  topTape.position.set(0, NET_H, 0);
+  topTape.castShadow = true;
+  netGroup.add(topTape);
+
+  const netMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.06, NET_H - 0.55, 4.5),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.55, roughness: 0.8 })
+  );
+  netMesh.position.set(0, (NET_H + 0.45) / 2, 0);
+  netGroup.add(netMesh);
+  scene.add(netGroup);
+
+  // 3D Ball (Pokeball-volleyball style)
+  function createBallMesh() {
+    const g = new THREE.Group();
+    const topHalf = new THREE.Mesh(
+      new THREE.SphereGeometry(BALL_R, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3, metalness: 0.1 })
+    );
+    topHalf.castShadow = true;
+    g.add(topHalf);
+
+    const botHalf = new THREE.Mesh(
+      new THREE.SphereGeometry(BALL_R, 28, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.1 })
+    );
+    botHalf.castShadow = true;
+    g.add(botHalf);
+
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(BALL_R * 0.99, 0.045, 10, 32),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+    );
+    band.rotation.x = Math.PI / 2;
+    g.add(band);
+
+    const btn = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000, roughness: 0.2 })
+    );
+    btn.position.set(0, 0, BALL_R * 0.92);
+    g.add(btn);
+
+    // Glow aura for combo smash
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(BALL_R * 1.35, 20, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0 })
+    );
+    g.add(aura);
+    g.userData.aura = aura;
+    g.userData.topMat = topHalf.material;
+    return g;
+  }
+
+  const ballMesh = createBallMesh();
+  scene.add(ballMesh);
+
+  // 3D Chibi Character Builder
+  function createChibiMesh(charIdx, side) {
+    const ch = CHARACTERS[charIdx] || CHARACTERS[0];
+    const root = new THREE.Group();
+    const model = new THREE.Group();
+    root.add(model);
+
+    const bodyMat = new THREE.MeshStandardMaterial({ color: ch.body, roughness: 0.42, metalness: 0.05 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: ch.accent, roughness: 0.5 });
+    const cheekMat = new THREE.MeshStandardMaterial({ color: ch.cheek, roughness: 0.5 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
+
+    // Body
+    const body = new THREE.Mesh(new THREE.SphereGeometry(PLAYER_R, 28, 24), bodyMat);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    model.add(body);
+
+    // Little feet
+    [-0.28, 0.28].forEach(fx => {
+      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), accentMat);
+      foot.scale.set(1.2, 0.7, 1.3);
+      foot.position.set(fx, -PLAYER_R + 0.08, 0.12);
+      foot.castShadow = true;
+      model.add(foot);
+    });
+
+    // Ears / Crest
+    if (ch.ear === 'pointy' || ch.ear === 'cat') {
+      [-1, 1].forEach(dir => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.65, 14), bodyMat);
+        ear.position.set(dir * 0.42, PLAYER_R + 0.12, 0);
+        ear.rotation.z = -dir * 0.42;
+        ear.castShadow = true;
+        model.add(ear);
+      });
+    } else if (ch.ear === 'round') {
+      [-1, 1].forEach(dir => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), bodyMat);
+        ear.position.set(dir * 0.48, PLAYER_R - 0.06, 0);
+        ear.castShadow = true;
+        model.add(ear);
+      });
+    } else if (ch.ear === 'leaf') {
+      const leaf = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 14, 12),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.4 })
+      );
+      leaf.scale.set(1.4, 0.35, 0.8);
+      leaf.position.set(0, PLAYER_R + 0.16, 0);
+      leaf.rotation.z = 0.25;
+      model.add(leaf);
+    } else if (ch.ear === 'horn') {
+      const horn = new THREE.Mesh(
+        new THREE.ConeGeometry(0.18, 0.55, 14),
+        new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.3 })
+      );
+      horn.position.set(0, PLAYER_R + 0.15, 0.1);
+      model.add(horn);
+    }
+
+    // Face (pointing slightly toward court center & camera)
+    const face = new THREE.Group();
+    face.position.set(side === -1 ? 0.18 : -0.18, 0.08, PLAYER_R * 0.82);
+    model.add(face);
+
+    [-0.22, 0.22].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), eyeMat);
+      eye.position.set(ex, 0.08, 0);
+      face.add(eye);
+    });
+
+    [-0.36, 0.36].forEach(cx => {
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), cheekMat);
+      cheek.scale.set(1.2, 0.8, 0.5);
+      cheek.position.set(cx, -0.1, -0.04);
+      face.add(cheek);
+    });
+
+    // Smash Aura Ring
+    const aura = new THREE.Mesh(
+      new THREE.TorusGeometry(PLAYER_R * 1.2, 0.07, 10, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0 })
+    );
+    aura.rotation.x = Math.PI / 2;
+    model.add(aura);
+
+    root.userData.model = model;
+    root.userData.aura = aura;
+    return root;
+  }
+
+  let p1Mesh = createChibiMesh(config.p1Char, -1);
+  let p2Mesh = createChibiMesh(config.p2Char, 1);
+  scene.add(p1Mesh);
+  scene.add(p2Mesh);
+
+  function rebuildChibiMeshes() {
+    scene.remove(p1Mesh);
+    scene.remove(p2Mesh);
+    p1Mesh = createChibiMesh(config.p1Char, -1);
+    p2Mesh = createChibiMesh(config.p2Char, 1);
+    scene.add(p1Mesh);
+    scene.add(p2Mesh);
+  }
+
+  // --- 3D Particles, Shockwave Rings & Ball Trail ---
+  const particles = [];
+  const rings = [];
+  const ballTrails = [];
+
+  const partGeo = new THREE.SphereGeometry(0.11, 8, 8);
+  function spawnParticles(x, y, z, color, count, speed, upBias = 2.5, life = 0.5) {
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
+      const m = new THREE.Mesh(partGeo, mat);
+      m.position.set(x, y, z);
+      const ang = Math.random() * Math.PI * 2;
+      const spd = speed * (0.4 + Math.random() * 0.8);
+      scene.add(m);
+      particles.push({
+        mesh: m,
+        vx: Math.cos(ang) * spd,
+        vy: upBias + Math.random() * spd * 0.9,
+        vz: Math.sin(ang) * spd * 0.6,
+        life,
+        maxLife: life
+      });
+    }
+  }
+
+  function spawnRing(x, y, z, color, maxScale = 2.6, rotX = Math.PI / 2) {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 28), mat);
+    m.position.set(x, y, z);
+    m.rotation.x = rotX;
+    scene.add(m);
+    rings.push({ mesh: m, life: 0.38, maxLife: 0.38, maxScale });
+  }
+
+  function spawnTrailSphere(x, y, z, color) {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55 });
+    const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R * 0.85, 12, 12), mat);
+    m.position.set(x, y, z);
+    scene.add(m);
+    ballTrails.push({ mesh: m, life: 0.22, maxLife: 0.22 });
+  }
+
+  function spawnPopup(worldX, worldY, text, cls = 'hit') {
+    const v = new THREE.Vector3(worldX, worldY, 0);
+    v.project(cam);
+    const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+    const el = document.createElement('div');
+    el.className = 'pop ' + cls;
+    el.textContent = text;
+    el.style.left = sx + 'px';
+    el.style.top = sy + 'px';
+    popupsEl.appendChild(el);
+    setTimeout(() => el.remove(), 1050);
+  }
+
+  let shakeIntensity = 0;
+  function addShake(amount) {
+    shakeIntensity = Math.min(0.55, shakeIntensity + amount);
+  }
+
+  function updateVFX(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        scene.remove(p.mesh);
+        p.mesh.material.dispose();
+        particles.splice(i, 1);
+        continue;
+      }
+      p.vy -= 18 * dt;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y = Math.max(0.08, p.mesh.position.y + p.vy * dt);
+      p.mesh.position.z += p.vz * dt;
+      const ratio = p.life / p.maxLife;
+      p.mesh.material.opacity = ratio;
+      p.mesh.scale.setScalar(ratio);
+    }
+
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i];
+      r.life -= dt;
+      if (r.life <= 0) {
+        scene.remove(r.mesh);
+        r.mesh.geometry.dispose();
+        r.mesh.material.dispose();
+        rings.splice(i, 1);
+        continue;
+      }
+      const prog = 1 - r.life / r.maxLife;
+      const sc = 1 + prog * (r.maxScale - 1);
+      r.mesh.scale.setScalar(sc);
+      r.mesh.material.opacity = (1 - prog) * 0.9;
+    }
+
+    for (let i = ballTrails.length - 1; i >= 0; i--) {
+      const t = ballTrails[i];
+      t.life -= dt;
+      if (t.life <= 0) {
+        scene.remove(t.mesh);
+        t.mesh.geometry.dispose();
+        t.mesh.material.dispose();
+        ballTrails.splice(i, 1);
+        continue;
+      }
+      const ratio = t.life / t.maxLife;
+      t.mesh.material.opacity = ratio * 0.55;
+      t.mesh.scale.setScalar(ratio);
+    }
+  }
+
+  // --- P2P WebRTC (PeerJS, zero-backend) ---
+  const p2p = {
+    peer: null, conn: null, role: null, roomCode: '',
+    guestInput: { left: false, right: false, up: false, down: false, action: false }
+  };
+
+  function randomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = '';
+    for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  function cleanupPeer() {
+    if (p2p.conn) { try { p2p.conn.close(); } catch (_) {} p2p.conn = null; }
+    if (p2p.peer) { try { p2p.peer.destroy(); } catch (_) {} p2p.peer = null; }
+  }
+
+  function initPeerWithId(id, onOpen) {
+    if (typeof Peer === 'undefined') {
+      p2pStatus.textContent = '⚠️ Không tải được thư viện P2P (kiểm tra mạng).';
+      return;
+    }
+    cleanupPeer();
+    p2p.peer = new Peer(id);
+    p2p.peer.on('open', onOpen);
+    p2p.peer.on('error', (err) => { p2pStatus.textContent = '❌ Lỗi P2P: ' + (err.type || err.message); });
+  }
+
+  btnCreateRoom.addEventListener('click', () => {
+    const code = randomCode();
+    p2p.role = 'host';
+    p2p.roomCode = code;
+    p2pStatus.textContent = '⏳ Đang tạo phòng ' + code + '...';
+    btnStart.disabled = true;
+
+    initPeerWithId('chibivolley3d-' + code, () => {
+      p2pStatus.textContent = `✅ Mã phòng: ${code} — Đang chờ bạn bè vào...`;
+      btnCopyLink.disabled = false;
+      roomCodeInput.value = code;
+    });
+
+    p2p.peer.on('connection', (conn) => {
+      p2p.conn = conn;
+      conn.on('open', () => {
+        p2pStatus.textContent = '🎮 Bạn bè đã vào phòng! Bấm BẮT ĐẦU để chơi.';
+        btnStart.disabled = false;
+        btnStart.textContent = 'BẮT ĐẦU TRẬN ĐẤU!';
+        conn.send({ type: 'welcome', name: getSafeName(), charIdx: config.p1Char });
+      });
+      conn.on('data', (msg) => {
+        if (msg.type === 'hello') {
+          config.p2Name = (msg.name || 'Khách').slice(0, 14);
+          config.p2Char = Number.isInteger(msg.charIdx) ? msg.charIdx : 1;
+          rebuildChibiMeshes();
+        } else if (msg.type === 'input') {
+          p2p.guestInput = msg.input;
+        }
+      });
+      conn.on('close', () => {
+        p2pStatus.textContent = '⚠️ Bạn bè đã ngắt kết nối.';
+        state.running = false;
+        overlay.classList.remove('hidden');
+        updateTouchUI();
+      });
+    });
+  });
+
+  btnCopyLink.addEventListener('click', async () => {
+    if (!p2p.roomCode) return;
+    const url = `${location.origin}${location.pathname}?room=${p2p.roomCode}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      p2pStatus.textContent = `📋 Đã copy link phòng ${p2p.roomCode}!`;
+    } catch (_) {
+      p2pStatus.textContent = `Link phòng: ${url}`;
+    }
+  });
+
+  function joinRoom(code) {
+    const clean = (code || '').trim().toUpperCase();
+    if (!clean) { p2pStatus.textContent = '⚠️ Vui lòng nhập mã phòng.'; return; }
+    p2p.role = 'guest';
+    p2p.roomCode = clean;
+    p2pStatus.textContent = `⏳ Đang kết nối tới phòng ${clean}...`;
+    btnStart.disabled = true;
+    btnStart.textContent = 'ĐANG CHỜ CHỦ PHÒNG...';
+
+    initPeerWithId(undefined, () => {
+      const conn = p2p.peer.connect('chibivolley3d-' + clean, { reliable: false });
+      p2p.conn = conn;
+      conn.on('open', () => {
+        p2pStatus.textContent = `✅ Đã vào phòng ${clean}! Chờ chủ phòng bấm Bắt đầu.`;
+        conn.send({ type: 'hello', name: getSafeName(), charIdx: config.p1Char });
+      });
+      conn.on('data', (msg) => {
+        if (msg.type === 'welcome') {
+          config.p1Name = (msg.name || 'Chủ phòng').slice(0, 14);
+          config.p1Char = Number.isInteger(msg.charIdx) ? msg.charIdx : 0;
+          rebuildChibiMeshes();
+        } else if (msg.type === 'start') {
+          config.p1Name = msg.p1Name;
+          config.p2Name = msg.p2Name;
+          config.p1Char = msg.p1Char;
+          config.p2Char = msg.p2Char;
+          rebuildChibiMeshes();
+          overlay.classList.add('hidden');
+          centerStatus.classList.remove('show');
+          state.running = true;
+          updateTouchUI();
+        } else if (msg.type === 'snapshot') {
+          applySnapshot(msg.s);
+        }
+      });
+      conn.on('close', () => {
+        p2pStatus.textContent = '⚠️ Mất kết nối với chủ phòng.';
+        state.running = false;
+        overlay.classList.remove('hidden');
+        updateTouchUI();
+      });
+    });
+  }
+
+  btnJoinRoom.addEventListener('click', () => joinRoom(roomCodeInput.value));
+  const urlRoom = new URLSearchParams(location.search).get('room');
+  if (urlRoom) {
+    document.querySelector('[data-mode="p2p"]').click();
+    roomCodeInput.value = urlRoom.toUpperCase();
+  }
+
+  // --- Game State ---
+  function makePlayer(x, side) {
+    return {
+      x, y: PLAYER_R, vx: 0, vy: 0, side,
+      onGround: true,
+      diveTimer: 0, diveCool: 0, smashFlash: 0,
+      scaleX: 1, scaleY: 1, rotZ: 0
+    };
+  }
+
+  const state = {
+    running: false,
+    paused: false,
+    p1: makePlayer(-4.2, -1),
+    p2: makePlayer(4.2, 1),
+    ball: { x: -4.2, y: 5.5, vx: 0, vy: 0, rotZ: 0, vrot: 0, power: false },
+    score1: 0,
+    score2: 0,
+    timer: ROUND_DURATION,
+    speedMul: 1.0,
+    lastTier: 0,
+    phase: 'play',
+    phaseTimer: 0,
+    lastLoserSide: -1,
+    winner: '',
+    trailAccum: 0
+  };
+
+  function resetRound(serveSide = -1) {
+    state.p1 = makePlayer(-4.2, -1);
+    state.p2 = makePlayer(4.2, 1);
+    state.ball = {
+      x: serveSide === -1 ? -4.2 : 4.2,
+      y: 5.6,
+      vx: 0, vy: 0, rotZ: 0, vrot: 0, power: false
+    };
+    state.timer = ROUND_DURATION;
+    state.speedMul = 1.0;
+    state.lastTier = 0;
+    state.phase = 'play';
+    state.phaseTimer = 0;
+    spawnPopup(0, 4.5, 'BẮT ĐẦU!', 'hit');
+  }
+
+  function startMatch() {
+    ensureAudio();
+    config.p1Name = getSafeName();
+    if (config.mode === 'bot') config.p2Name = 'BOT ' + CHARACTERS[config.p2Char].name;
+    else if (config.mode === 'local') config.p2Name = 'Người 2';
+
+    rebuildChibiMeshes();
+    state.score1 = 0;
+    state.score2 = 0;
+    state.winner = '';
+    state.paused = false;
+    centerStatus.classList.remove('show');
+    resetRound(-1);
+    state.running = true;
+    overlay.classList.add('hidden');
+    updateTouchUI();
+
+    if (config.mode === 'p2p' && p2p.role === 'host' && p2p.conn && p2p.conn.open) {
+      p2p.conn.send({
+        type: 'start',
+        p1Name: config.p1Name, p2Name: config.p2Name,
+        p1Char: config.p1Char, p2Char: config.p2Char
+      });
+    }
+  }
+
+  btnStart.addEventListener('click', startMatch);
+
+  // --- Bot AI ---
+  function computeBotInput() {
+    const b = state.ball;
+    const p = state.p2;
+    const input = { left: false, right: false, up: false, down: false, action: false };
+    const offset = config.diff === 'easy' ? 0.85 : config.diff === 'normal' ? 0.35 : 0.08;
+    let targetX = 4.4;
+
+    if (b.x > -0.4 || b.vx > 0) {
+      const tGround = Math.max(0.05, (b.y - BALL_R) / Math.max(2.5, Math.abs(b.vy) + 3));
+      let predX = b.x + b.vx * Math.min(0.6, tGround);
+      predX = Math.max(NET_HALF_THICK + PLAYER_R + 0.15, Math.min(COURT_HALF_W - PLAYER_R, predX));
+      targetX = predX + (b.x > p.x ? -offset : offset * 0.5);
+    }
+
+    if (p.x < targetX - 0.18) input.right = true;
+    else if (p.x > targetX + 0.18) input.left = true;
+
+    const dist = Math.hypot(b.x - p.x, b.y - p.y);
+    if (b.x > 0 && b.y > 2.2 && b.y < 5.5 && dist < 2.6) {
+      if (config.diff !== 'easy' || Math.random() < 0.45) input.up = true;
+    }
+
+    if (b.x > 0 && dist < 1.6 && b.y > 1.8 && p.y > PLAYER_R + 0.4) {
+      if (config.diff === 'hard' || (config.diff === 'normal' && Math.random() < 0.6)) {
+        input.action = true;
+        input.left = true;
+      }
+    }
+
+    if (config.diff === 'hard' && b.x > 0.6 && b.y < 2.2 && b.vy < -1.5 && Math.abs(b.x - p.x) > 1.1 && Math.abs(b.x - p.x) < 2.8) {
+      input.action = true;
+      if (b.x < p.x) input.left = true; else input.right = true;
+    }
+    return input;
+  }
+
+  // --- Physics ---
+  function updatePlayer(p, inp, dt, mul) {
+    const minX = p.side === -1 ? -COURT_HALF_W + PLAYER_R : NET_HALF_THICK + PLAYER_R + 0.1;
+    const maxX = p.side === -1 ? -NET_HALF_THICK - PLAYER_R - 0.1 : COURT_HALF_W - PLAYER_R;
+    const wasOnGround = p.onGround;
+
+    if (p.diveCool > 0) p.diveCool -= dt;
+    if (p.smashFlash > 0) p.smashFlash -= dt;
+
+    if (p.diveTimer > 0) {
+      p.diveTimer -= dt;
+      p.rotZ = p.vx > 0 ? -0.45 : 0.45;
+      if (Math.random() < 0.55) spawnParticles(p.x, 0.25, 0, 0xfde68a, 1, 1.5, 0.8, 0.25);
+    } else {
+      p.rotZ += (0 - p.rotZ) * Math.min(1, dt * 14);
+      const moveSpeed = 7.6 * Math.min(1.5, 1 + (mul - 1) * 0.45);
+      p.vx = 0;
+      if (inp.left) p.vx -= moveSpeed;
+      if (inp.right) p.vx += moveSpeed;
+
+      // Jump up effect!
+      if (p.onGround && inp.up) {
+        p.vy = 12.6;
+        p.onGround = false;
+        p.scaleX = 0.78;
+        p.scaleY = 1.32;
+        sfx.jump();
+        spawnRing(p.x, 0.06, 0, 0xffffff, 2.0);
+        spawnParticles(p.x, 0.15, 0, 0xfef3c7, 8, 2.8, 1.8, 0.35);
+      } else if (p.onGround && inp.action && (inp.left || inp.right) && p.diveCool <= 0) {
+        p.vx = (inp.right ? 1 : -1) * 12.8;
+        p.vy = 4.2;
+        p.onGround = false;
+        p.diveTimer = 0.24;
+        p.diveCool = 0.55;
+        p.scaleX = 1.28;
+        p.scaleY = 0.76;
+        sfx.dive();
+        spawnParticles(p.x, 0.2, 0, 0xfde68a, 10, 3.5, 1.5, 0.35);
+      }
+    }
+
+    p.vy -= GRAVITY * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    if (p.x < minX) { p.x = minX; p.vx = 0; }
+    if (p.x > maxX) { p.x = maxX; p.vx = 0; }
+
+    // Landing effect!
+    if (p.y <= PLAYER_R) {
+      p.y = PLAYER_R;
+      p.vy = 0;
+      p.onGround = true;
+      if (!wasOnGround) {
+        p.scaleX = 1.32;
+        p.scaleY = 0.72;
+        sfx.land();
+        spawnRing(p.x, 0.05, 0, 0xfde68a, 2.2);
+        spawnParticles(p.x, 0.12, 0, 0xf6d37c, 10, 3.2, 1.4, 0.38);
+      }
+    }
+
+    // Spring squash & stretch back to 1
+    p.scaleX += (1 - p.scaleX) * Math.min(1, dt * 13);
+    p.scaleY += (1 - p.scaleY) * Math.min(1, dt * 13);
+  }
+
+  function collidePlayerBall(p, inp, mul) {
+    const b = state.ball;
+    const dx = b.x - p.x;
+    const dy = b.y - p.y;
+    const dist = Math.hypot(dx, dy);
+    const minDist = PLAYER_R + BALL_R;
+
+    if (dist < minDist && dist > 0.001) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      b.x = p.x + nx * (minDist + 0.02);
+      b.y = p.y + ny * (minDist + 0.02);
+
+      const inAir = p.y > PLAYER_R + 0.28;
+      const isCombo = inp.action && inAir;
+
+      if (isCombo) {
+        // COMBO SMASH!
+        const dirX = p.side === -1 ? 1 : -1;
+        const aimY = inp.down ? -4.5 : inp.up ? 6.5 : -0.8;
+        b.vx = dirX * (13.2 * mul);
+        b.vy = aimY * mul;
+        b.power = true;
+        b.vrot = -dirX * 18;
+        p.smashFlash = 0.35;
+        p.scaleX = 1.35;
+        p.scaleY = 0.75;
+        sfx.smash();
+        addShake(0.35);
+        spawnParticles(b.x, b.y, 0, 0xfde047, 22, 7.5, 3.5, 0.55);
+        spawnParticles(b.x, b.y, 0, 0xf97316, 14, 6.0, 2.5, 0.45);
+        spawnRing(b.x, b.y, 0.2, 0xfde047, 3.4, 0);
+        spawnPopup(b.x, b.y + 0.9, '⚡ COMBO SMASH!', 'combo');
+      } else {
+        const baseBounce = 11.4 * mul;
+        b.vx = nx * baseBounce * 0.85 + p.vx * 0.35;
+        b.vy = Math.max(7.2 * mul, ny * baseBounce + 2.5);
+        b.power = false;
+        b.vrot = -b.vx * 1.4;
+        p.scaleX = 1.18;
+        p.scaleY = 0.86;
+        sfx.hit();
+        addShake(0.08);
+        spawnParticles(b.x, b.y, 0, 0xffffff, 10, 4.2, 2.2, 0.38);
+        spawnRing(b.x, b.y, 0.15, 0x7dd3fc, 2.1, 0);
+      }
+    }
+  }
+
+  function stepGame(dt) {
+    updateVFX(dt);
+
+    if (!state.running || state.paused) return;
+
+    if (state.phase === 'scored') {
+      state.phaseTimer -= dt;
+      if (state.phaseTimer <= 0) {
+        if (state.score1 >= config.winTarget || state.score2 >= config.winTarget) {
+          state.phase = 'gameover';
+          state.winner = state.score1 >= config.winTarget ? config.p1Name : config.p2Name;
+          sfx.win();
+          centerTitle.textContent = `🏆 ${state.winner} CHIẾN THẮNG!`;
+          centerSub.textContent = 'Bấm "Phòng / Chế độ" ở góc trên để chơi lại';
+          centerStatus.classList.add('show');
+        } else {
+          resetRound(state.lastLoserSide === -1 ? 1 : -1);
+        }
+      }
+      return;
+    }
+
+    if (state.phase === 'gameover') return;
+
+    if (config.mode === 'p2p' && p2p.role === 'guest') {
+      if (p2p.conn && p2p.conn.open) {
+        p2p.conn.send({ type: 'input', input: readP1Input() });
+      }
+      return;
+    }
+
+    // 30s Timer & +0.5x Speed every 10s
+    state.timer = Math.max(0, state.timer - dt);
+    const elapsed = ROUND_DURATION - state.timer;
+    let tier = 0;
+    if (state.timer <= 0) { tier = 3; state.speedMul = 2.0; }
+    else if (elapsed >= 20) { tier = 2; state.speedMul = 2.0; }
+    else if (elapsed >= 10) { tier = 1; state.speedMul = 1.5; }
+
+    if (tier > state.lastTier) {
+      state.lastTier = tier;
+      sfx.speed();
+      addShake(0.22);
+      if (tier === 1) spawnPopup(0, 4.8, '⚡ TĂNG TỐC x1.5!', 'speed');
+      else if (tier === 2) spawnPopup(0, 4.8, '🔥 TĂNG TỐC x2.0!', 'speed');
+      else if (tier === 3) spawnPopup(0, 4.8, '💥 HẾT 30s — x2.0!', 'speed');
+    }
+
+    const p1Inp = readP1Input();
+    const p2Inp = config.mode === 'bot' ? computeBotInput()
+                : config.mode === 'local' ? readP2LocalInput()
+                : p2p.guestInput;
+
+    updatePlayer(state.p1, p1Inp, dt, state.speedMul);
+    updatePlayer(state.p2, p2Inp, dt, state.speedMul);
+
+    // Ball physics
+    const b = state.ball;
+    const ballDt = dt * (0.85 + 0.15 * state.speedMul);
+    b.vy -= GRAVITY * 0.62 * ballDt;
+    b.x += b.vx * ballDt;
+    b.y += b.vy * ballDt;
+    b.rotZ += b.vrot * ballDt;
+
+    if (b.power) {
+      state.trailAccum += dt;
+      if (state.trailAccum >= 0.022) {
+        state.trailAccum = 0;
+        spawnTrailSphere(b.x, b.y, 0, 0xf97316);
+      }
+    }
+
+    // Walls & Ceiling
+    if (b.x < -COURT_HALF_W + BALL_R) { b.x = -COURT_HALF_W + BALL_R; b.vx = Math.abs(b.vx) * 0.9; sfx.hit(); }
+    if (b.x > COURT_HALF_W - BALL_R)  { b.x = COURT_HALF_W - BALL_R;  b.vx = -Math.abs(b.vx) * 0.9; sfx.hit(); }
+    if (b.y > 9.4) { b.y = 9.4; b.vy = -Math.abs(b.vy) * 0.85; }
+
+    // Net collision
+    const closestX = Math.max(-NET_HALF_THICK, Math.min(b.x, NET_HALF_THICK));
+    const closestY = Math.max(0, Math.min(b.y, NET_H));
+    const ndx = b.x - closestX;
+    const ndy = b.y - closestY;
+    if (ndx * ndx + ndy * ndy < BALL_R * BALL_R) {
+      if (b.y > NET_H - 0.2) {
+        b.y = NET_H + BALL_R;
+        b.vy = Math.abs(b.vy) * 0.85 + 1.5;
+      } else {
+        if (b.x < 0) { b.x = -NET_HALF_THICK - BALL_R; b.vx = -Math.abs(b.vx) * 0.85; }
+        else { b.x = NET_HALF_THICK + BALL_R; b.vx = Math.abs(b.vx) * 0.85; }
+      }
+      sfx.hit();
+    }
+
+    collidePlayerBall(state.p1, p1Inp, state.speedMul);
+    collidePlayerBall(state.p2, p2Inp, state.speedMul);
+
+    // Ground hit -> score!
+    if (b.y <= BALL_R) {
+      b.y = BALL_R;
+      b.power = false;
+      addShake(0.32);
+      spawnParticles(b.x, 0.2, 0, 0xf6d37c, 22, 6.0, 3.0, 0.55);
+      spawnRing(b.x, 0.08, 0, 0xef4444, 3.2);
+      if (b.x < 0) {
+        state.score2 += 1;
+        state.lastLoserSide = -1;
+        spawnPopup(b.x, 2.2, `${config.p2Name} +1!`, 'combo');
+      } else {
+        state.score1 += 1;
+        state.lastLoserSide = 1;
+        spawnPopup(b.x, 2.2, `${config.p1Name} +1!`, 'combo');
+      }
+      state.phase = 'scored';
+      state.phaseTimer = 1.6;
+      sfx.score();
+    }
+
+    if (config.mode === 'p2p' && p2p.role === 'host' && p2p.conn && p2p.conn.open) {
+      p2p.conn.send({
+        type: 'snapshot',
+        s: {
+          p1: state.p1, p2: state.p2, ball: state.ball,
+          score1: state.score1, score2: state.score2,
+          timer: state.timer, speedMul: state.speedMul,
+          phase: state.phase, winner: state.winner
+        }
+      });
+    }
+  }
+
+  function applySnapshot(s) {
+    state.p1 = s.p1;
+    state.p2 = s.p2;
+    state.ball = s.ball;
+    state.score1 = s.score1;
+    state.score2 = s.score2;
+    state.timer = s.timer;
+    state.speedMul = s.speedMul;
+    state.phase = s.phase;
+    state.winner = s.winner;
+    if (state.phase === 'gameover') {
+      centerTitle.textContent = `🏆 ${state.winner} CHIẾN THẮNG!`;
+      centerSub.textContent = 'Bấm "Phòng / Chế độ" ở góc trên để chơi lại';
+      centerStatus.classList.add('show');
+    }
+  }
+
+  // --- Sync 3D Meshes & HUD ---
+  function syncScene(dt) {
+    p1Mesh.position.set(state.p1.x, state.p1.y, 0);
+    p1Mesh.userData.model.scale.set(state.p1.scaleX, state.p1.scaleY, state.p1.scaleX);
+    p1Mesh.userData.model.rotation.z = state.p1.rotZ;
+    p1Mesh.userData.aura.material.opacity = state.p1.smashFlash > 0 ? 0.85 : 0;
+
+    p2Mesh.position.set(state.p2.x, state.p2.y, 0);
+    p2Mesh.userData.model.scale.set(state.p2.scaleX, state.p2.scaleY, state.p2.scaleX);
+    p2Mesh.userData.model.rotation.z = state.p2.rotZ;
+    p2Mesh.userData.aura.material.opacity = state.p2.smashFlash > 0 ? 0.85 : 0;
+
+    ballMesh.position.set(state.ball.x, state.ball.y, 0);
+    ballMesh.rotation.z = state.ball.rotZ;
+    ballMesh.userData.aura.material.opacity = state.ball.power ? 0.42 : 0;
+    ballMesh.userData.topMat.emissive.setHex(state.ball.power ? 0xd97706 : 0x000000);
+
+    // Smooth camera tracking + shake
+    const targetCamX = state.ball.x * 0.16;
+    const targetCamY = baseCamPos.y + Math.max(0, (state.ball.y - 4) * 0.12);
+    cam.position.x += (targetCamX - cam.position.x) * Math.min(1, dt * 4);
+    cam.position.y += (targetCamY - cam.position.y) * Math.min(1, dt * 4);
+
+    if (shakeIntensity > 0.001) {
+      cam.position.x += (Math.random() - 0.5) * shakeIntensity;
+      cam.position.y += (Math.random() - 0.5) * shakeIntensity;
+      shakeIntensity *= Math.pow(0.04, dt);
+    }
+    cam.lookAt(state.ball.x * 0.12, 2.3, 0);
+
+    // HUD
+    hudP1Name.textContent = config.p1Name;
+    hudP2Name.textContent = config.p2Name;
+    hudScoreNum.textContent = `${state.score1} : ${state.score2}`;
+    const sec = Math.ceil(state.timer);
+    hudTimer.textContent = `⏱ ${sec > 0 ? sec + 's' : 'SUDDEN DEATH'} • ${state.speedMul.toFixed(1)}x`;
+    hudTimer.className = state.speedMul >= 2 ? 'hyper' : state.speedMul >= 1.5 ? 'fast' : '';
+  }
+
+  // --- Resize ---
+  function onResize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h;
+    // Pull camera back slightly on narrow portrait screens so full court stays visible
+    cam.position.z = cam.aspect < 1.2 ? 17.5 + (1.2 - cam.aspect) * 11 : 17.5;
+    cam.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', onResize);
+  onResize();
+
+  // --- Main Loop ---
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.033, (ts - lastTs) / 1000);
+    lastTs = ts;
+    stepGame(dt);
+    syncScene(dt);
+    renderer.render(scene, cam);
+    requestAnimationFrame(loop);
+  }
+
+  updateTouchUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

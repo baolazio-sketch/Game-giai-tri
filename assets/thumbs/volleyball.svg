@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="65%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#fef3c7"/>
+    </linearGradient>
+    <linearGradient id="sand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#fde047" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sky & Ocean & Sand -->
+  <rect width="320" height="156" fill="url(#sky)"/>
+  <rect x="0" y="136" width="320" height="18" fill="#0ea5e9"/>
+  <rect x="0" y="136" width="320" height="2" fill="#e0f2fe" opacity="0.6"/>
+  <rect x="0" y="152" width="320" height="48" fill="url(#sand)"/>
+
+  <!-- Sun & Clouds -->
+  <circle cx="272" cy="40" r="20" fill="#fef08a" opacity="0.95"/>
+  <circle cx="272" cy="40" r="30" fill="#fde047" opacity="0.22"/>
+  <g fill="#ffffff" opacity="0.85">
+    <circle cx="58" cy="40" r="12"/>
+    <circle cx="72" cy="36" r="15"/>
+    <circle cx="88" cy="41" r="11"/>
+  </g>
+
+  <!-- Net -->
+  <rect x="157" y="96" width="6" height="62" fill="#334155"/>
+  <rect x="154" y="94" width="12" height="6" rx="2" fill="#ef4444"/>
+
+  <!-- Left Chibi (Thunder Gold) -->
+  <ellipse cx="82" cy="164" rx="24" ry="6" fill="#92400e" opacity="0.24"/>
+  <g transform="translate(82, 136)">
+    <polygon points="-16,-16 -24,-34 -6,-20" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+    <polygon points="16,-16 24,-34 6,-20" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+    <circle cx="0" cy="0" r="22" fill="#facc15" stroke="#ca8a04" stroke-width="2.5"/>
+    <circle cx="4" cy="-3" r="3.2" fill="#0f172a"/>
+    <circle cx="15" cy="-3" r="3.2" fill="#0f172a"/>
+    <circle cx="0" cy="4" r="3.5" fill="#ef4444"/>
+    <circle cx="18" cy="4" r="3.5" fill="#ef4444"/>
+  </g>
+
+  <!-- Right Chibi (Sky / Fire Coral) -->
+  <ellipse cx="238" cy="164" rx="24" ry="6" fill="#92400e" opacity="0.24"/>
+  <g transform="translate(238, 126)">
+    <polygon points="-7,-18 0,-35 7,-18" fill="#fde047" stroke="#c2410c" stroke-width="2"/>
+    <circle cx="0" cy="0" r="22" fill="#fb923c" stroke="#c2410c" stroke-width="2.5"/>
+    <circle cx="-15" cy="-3" r="3.2" fill="#0f172a"/>
+    <circle cx="-4" cy="-3" r="3.2" fill="#0f172a"/>
+    <circle cx="-18" cy="4" r="3.5" fill="#fde047"/>
+    <circle cx="0" cy="4" r="3.5" fill="#fde047"/>
+  </g>
+
+  <!-- Ball & Energy Trail -->
+  <polygon points="118,52 178,42 178,68" fill="url(#trail)"/>
+  <g transform="translate(178, 55)">
+    <circle cx="0" cy="0" r="15" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
+    <path d="M-15 0 A15 15 0 0 1 15 0 Z" fill="#ef4444" stroke="#0f172a" stroke-width="2"/>
+    <circle cx="0" cy="0" r="4.5" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+  </g>
+</svg>

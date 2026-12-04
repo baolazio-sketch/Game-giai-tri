@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d0e06"/>
+      <stop offset="65%" stop-color="#3c1b0b"/>
+      <stop offset="100%" stop-color="#5c2a10"/>
+    </linearGradient>
+    <radialGradient id="glowL" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffcc66" stop-opacity="0.9"/>
+      <stop offset="45%" stop-color="#ff9933" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#ff9933" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cake1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#c67d38"/>
+      <stop offset="50%" stop-color="#ebb46c"/>
+      <stop offset="100%" stop-color="#a86222"/>
+    </linearGradient>
+    <linearGradient id="cake2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3b1d12"/>
+      <stop offset="50%" stop-color="#5f3222"/>
+      <stop offset="100%" stop-color="#2c130b"/>
+    </linearGradient>
+    <linearGradient id="cake3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7fa64a"/>
+      <stop offset="50%" stop-color="#a5cc6b"/>
+      <stop offset="100%" stop-color="#5b7c2d"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="320" height="200" fill="url(#bg)"/>
+  <!-- Table surface -->
+  <rect x="0" y="148" width="320" height="52" fill="#4f2610"/>
+  <rect x="0" y="148" width="320" height="3" fill="#7c421d" opacity="0.6"/>
+
+  <!-- Warm hanging bulbs -->
+  <line x1="48" y1="0" x2="48" y2="42" stroke="#180a03" stroke-width="2.5"/>
+  <circle cx="48" cy="52" r="36" fill="url(#glowL)"/>
+  <ellipse cx="48" cy="52" rx="8" ry="11" fill="#ffd98a"/>
+  <rect x="43" y="39" width="10" height="7" rx="2" fill="#3a2010"/>
+
+  <line x1="272" y1="0" x2="272" y2="42" stroke="#180a03" stroke-width="2.5"/>
+  <circle cx="272" cy="52" r="36" fill="url(#glowL)"/>
+  <ellipse cx="272" cy="52" rx="8" ry="11" fill="#ffd98a"/>
+  <rect x="267" y="39" width="10" height="7" rx="2" fill="#3a2010"/>
+
+  <!-- Bokeh & embers -->
+  <circle cx="95" cy="40" r="10" fill="#ffbe66" opacity="0.14"/>
+  <circle cx="220" cy="70" r="14" fill="#ffbe66" opacity="0.12"/>
+  <circle cx="112" cy="92" r="2.5" fill="#ffe099" opacity="0.7"/>
+  <circle cx="212" cy="46" r="2" fill="#ffe099" opacity="0.6"/>
+  <circle cx="242" cy="112" r="2.5" fill="#ffe099" opacity="0.5"/>
+
+  <!-- Plate -->
+  <ellipse cx="160" cy="166" rx="86" ry="15" fill="#1f0d04" opacity="0.5"/>
+  <ellipse cx="160" cy="160" rx="84" ry="14" fill="#e6dac6"/>
+  <ellipse cx="160" cy="157" rx="82" ry="12" fill="#f7efe2" stroke="#d9a441" stroke-width="2"/>
+
+  <!-- Cake layer 1 (Pumpkin / Pie) -->
+  <path d="M104 134 L104 152 A56 10 0 0 0 216 152 L216 134 Z" fill="url(#cake1)"/>
+  <ellipse cx="160" cy="134" rx="56" ry="10" fill="#e58a2b" stroke="#f0bd6f" stroke-width="3"/>
+
+  <!-- Cake layer 2 (Chocolate) -->
+  <path d="M108 106 L108 128 A52 9 0 0 0 212 128 L212 106 Z" fill="url(#cake2)"/>
+  <ellipse cx="160" cy="106" rx="52" ry="9" fill="#593020"/>
+  <path d="M114 108 Q122 121 128 110 Q138 123 146 111 Q158 122 168 110 Q180 124 190 111 Q200 120 206 108" fill="#2a1209"/>
+
+  <!-- Cake layer 3 (Matcha / Hovering drop) -->
+  <g transform="translate(0,-10)">
+    <path d="M110 78 L110 98 A50 8.5 0 0 0 210 98 L210 78 Z" fill="url(#cake3)"/>
+    <ellipse cx="160" cy="78" rx="50" ry="8.5" fill="#b4db78"/>
+    <!-- Cream puffs & strawberry -->
+    <circle cx="132" cy="76" r="5.5" fill="#fff5e0"/>
+    <circle cx="188" cy="76" r="5.5" fill="#fff5e0"/>
+    <circle cx="160" cy="74" r="6.5" fill="#fff5e0"/>
+    <circle cx="160" cy="68" r="5.5" fill="#d8283a"/>
+  </g>
+</svg>
