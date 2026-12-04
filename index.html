@@ -13,7 +13,6 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #combo{position:absolute;top:calc(84px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;font-size:22px;font-weight:800;color:#fff08a;text-shadow:0 2px 0 rgba(90,40,0,.8),0 0 16px rgba(255,220,80,.7);opacity:0;transition:opacity .25s}
 #best{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));left:16px;font-size:15px;font-weight:700;color:#ffcf8a;text-shadow:0 2px 0 rgba(60,25,5,.8);line-height:1.2}
 #best span{display:block;font-size:24px;font-weight:800;color:#ffe3a3}
-#lbBtn{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:66px;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,200,120,.5);background:rgba(40,18,6,.55);color:#ffe3a3;font-size:20px;pointer-events:auto;cursor:pointer}
 #mute{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,200,120,.5);background:rgba(40,18,6,.55);color:#ffe3a3;font-size:20px;pointer-events:auto;cursor:pointer}
 .panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(32,14,4,.52),rgba(14,6,2,.82));z-index:5;transition:opacity .35s}
 .panel.hide{opacity:0;pointer-events:none}
@@ -34,16 +33,6 @@ button.go:active{transform:translateY(3px);box-shadow:0 2px 0 #9d5316}
 .pop.close b{color:#ff9b4a;font-size:40px;text-shadow:0 3px 0 rgba(95,24,0,.9),0 0 22px rgba(255,120,35,.9)}
 .pop.close i{color:#ffd699;font-size:18px}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,-25%) scale(.45)}14%{opacity:1;transform:translate(-50%,-62%) scale(1.22)}28%{transform:translate(-50%,-75%) scale(1.02)}100%{opacity:0;transform:translate(-50%,-215%) scale(1)}}
-#lb .card{max-height:86vh;display:flex;flex-direction:column}
-#lbList{list-style:none;margin:14px 0 0;padding:0;overflow-y:auto;text-align:left;font-size:17px}
-#lbList li,#lbMini li{display:flex;gap:10px;align-items:center;padding:6px 10px;border-radius:12px}
-#lbList li:nth-child(odd),#lbMini li:nth-child(odd){background:rgba(255,200,120,.07)}
-#lbList li.me,#lbMini li.me{background:rgba(255,190,80,.25);outline:1px solid rgba(255,210,120,.5)}
-.rk{width:30px;font-weight:800;color:#ffcf8a}.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pt{font-weight:800;color:#fff08a}.fl{font-size:13px;color:#d9b88a;width:58px;text-align:right}
-#lbMini{list-style:none;margin:12px 0 0;padding:0;text-align:left;font-size:15px}
-.note{font-size:13px!important;color:#c9a57a!important;margin-top:10px!important}
-.myname{margin-top:12px;font-size:16px;color:#f3d3a4}.myname b{color:#fff08a}
-button.ghost{margin-top:10px;padding:8px 24px;border-radius:999px;border:2px solid rgba(255,200,120,.5);background:transparent;color:#ffe3a3;font:700 17px 'Baloo 2',system-ui,sans-serif;cursor:pointer}
 #nogl{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px}
 @media (max-height:560px){#score{font-size:44px}#combo{top:62px}}
 </style>
@@ -53,7 +42,6 @@ button.ghost{margin-top:10px;padding:8px 24px;border-radius:999px;border:2px sol
   <div id="best">KỶ LỤC<span id="bestv">0</span></div>
   <div id="score">0</div>
   <div id="combo"></div>
-  <button id="lbBtn" class="ui" aria-label="Bảng xếp hạng">🏆</button>
   <button id="mute" class="ui" aria-label="Âm thanh">🔊</button>
 </div>
 <div id="pops"></div>
@@ -62,9 +50,7 @@ button.ghost{margin-top:10px;padding:8px 24px;border-radius:999px;border:2px sol
     <h1>THÁP BÁNH</h1>
     <p>Thả từng chiếc bánh nướng thơm lừng lên chồng sao cho thật cân. Bánh lệch sẽ làm tháp nghiêng, lắc rồi đổ. Xếp càng cao, bạn càng vươn lên bầu trời đêm ấm áp ánh đèn lồng.</p>
     <p><b>Chạm màn hình</b>, click chuột hoặc bấm <b>Space</b> để thả.<br>Thả chuẩn tâm nhận chuỗi <b>HOÀN HẢO</b>, sát mép vẫn trụ được nhận thưởng <b>SUÝT ĐỔ</b>!</p>
-    <div class="myname">Tên của bạn: <b class="mynameV">…</b></div>
-    <button class="go" id="play">CHƠI</button><br>
-    <button class="ghost lbOpen">🏆 Bảng xếp hạng</button>
+    <button class="go" id="play">CHƠI</button>
   </div>
 </div>
 <div id="over" class="panel ui hide">
@@ -73,19 +59,7 @@ button.ghost{margin-top:10px;padding:8px 24px;border-radius:999px;border:2px sol
     <div class="big" id="fscore">0</div>
     <p id="ftier"></p>
     <div class="rec" id="frec"></div>
-    <ul id="lbMini"></ul>
-    <button class="go" id="again">CHƠI LẠI</button><br>
-    <button class="ghost lbOpen">🏆 Xem bảng xếp hạng</button>
-  </div>
-</div>
-<div id="lb" class="panel ui hide">
-  <div class="card">
-    <h2>🏆 Bảng xếp hạng</h2>
-    <div class="myname">Tên của bạn: <b class="mynameV">…</b></div>
-    <ul id="lbList"></ul>
-    <p class="note" id="lbStatus">Đang tải…</p>
-    <p class="note">Tên được tạo ngẫu nhiên từ mã ẩn danh của tài khoản Claude, mỗi người một tên cố định. Game không lưu cookie, email hay tên thật.</p>
-    <button class="go" id="lbClose">ĐÓNG</button>
+    <button class="go" id="again">CHƠI LẠI</button>
   </div>
 </div>
 <div id="nogl">Trình duyệt của bạn không bật được WebGL nên không chạy được game 3D này.</div>
@@ -1204,57 +1178,8 @@ function showOver(){
   $('fscore').textContent=score;$('ftier').textContent='Chồng được '+floors+' tầng';
   if(score>best){best=score;elBest.textContent=best;$('frec').textContent='★ Kỷ lục mới! ★';}
   else $('frec').textContent='Kỷ lục: '+best;
-  submitScore(score,floors);renderMini();
   $('over').classList.remove('hide');
 }
-/* ---------- bảng xếp hạng (db của artifact) ---------- */
-const ADJ=['Nhanh Tay','Lém Lỉnh','Bình Tĩnh','Liều Lĩnh','Khéo Léo','Siêu Cấp','Huyền Thoại','Tập Sự','Chăm Chỉ','Hào Hứng','Tinh Mắt','Lạnh Lùng','Vững Vàng','Bất Bại','Ngơ Ngác','Thần Sầu'];
-const NOUN=['Bánh Bao','Bánh Tét','Bánh Flan','Bánh Mì','Bánh Cam','Bánh Xèo','Bánh Bò','Bánh Pía','Bánh Gối','Bánh Cuốn','Bánh Chưng','Bánh Khọt','Bánh Đúc','Bánh Ít','Bánh Su','Bánh Tráng'];
-function hashStr(t){let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
-function genName(seed){const h=hashStr(seed),h2=hashStr(seed+'#');return NOUN[h%NOUN.length]+' '+ADJ[(h>>>8)%ADJ.length]+' '+String(h2%100).padStart(2,'0');}
-let DB=null,UID=null,myName=genName(String(Math.random())),canWrite=true,lbRows=[],lbLoaded=false,writing=false;
-function setNames(){document.querySelectorAll('.mynameV').forEach(e=>{e.textContent=myName;});}
-function lbStatus(t){$('lbStatus').textContent=t;}
-setNames();lbStatus('Bảng xếp hạng cần mở game trong Claude khi đã đăng nhập. Bạn vẫn chơi bình thường được.');
-function cleanRow(d){const v=d.data()||{};const best=Number(v.best),floors=Number(v.floors);
-  if(!isFinite(best)||best<0||best>1e6||!isFinite(floors)||floors<1)return null;
-  if(best>floors*280+50)return null; /* điểm không khớp số tầng: bỏ qua */
-  return {id:d.id,name:String(v.name||'Ẩn danh').slice(0,28),best:Math.floor(best),floors:Math.floor(floors)};}
-function rowEl(r,i){const li=document.createElement('li');if(r.id===UID)li.className='me';
-  const a=document.createElement('span');a.className='rk';a.textContent=(i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1));
-  const b=document.createElement('span');b.className='nm';b.textContent=r.name;
-  const f=document.createElement('span');f.className='fl';f.textContent=r.floors+' tầng';
-  const c=document.createElement('span');c.className='pt';c.textContent=r.best;li.append(a,b,f,c);return li;}
-function renderLB(){const ul=$('lbList');ul.textContent='';lbRows.forEach((r,i)=>ul.appendChild(rowEl(r,i)));
-  if(DB&&lbLoaded){const i=lbRows.findIndex(r=>r.id===UID);lbStatus(lbRows.length?(i>=0?'Bạn đang hạng '+(i+1)+'.':(canWrite?'Chơi một ván để lên bảng.':'Bạn chỉ xem được bảng, tài khoản này không có quyền ghi điểm.')):'Chưa có ai trên bảng. Hãy là người đầu tiên!');}}
-function renderMini(){const ul=$('lbMini');ul.textContent='';if(!DB)return;lbRows.slice(0,5).forEach((r,i)=>ul.appendChild(rowEl(r,i)));
-  const i=lbRows.findIndex(r=>r.id===UID);if(i>=5)ul.appendChild(rowEl(lbRows[i],i));}
-async function submitScore(sc,floors){
-  if(!DB||!UID||!canWrite||writing)return;
-  const mine=lbRows.find(r=>r.id===UID);if(mine&&mine.best>=sc)return;if(myBest>=sc)return;
-  writing=true;
-  try{await DB.doc('scores/'+UID).set({name:myName,best:sc,floors,at:Date.now()});myBest=sc;}
-  catch(e){if(e&&e.code==='invalid_argument'){canWrite=false;renderLB();}else if(e&&e.code==='quota_exceeded'){lbStatus('Bảng xếp hạng đã đầy, không lưu thêm được.');}}
-  writing=false;
-}
-let myBest=0;
-(async function initLB(){
-  try{
-    if(!window.claude||typeof window.claude.use!=='function')return;
-    const u=await window.claude.use('user'),d=await window.claude.use('db');
-    if(!u||!d)return;
-    const id=await u.id();if(!id)return;
-    UID=String(id);DB=d;myName=genName('pie:'+UID);setNames();lbStatus('Đang tải…');
-    try{const w=await u.can('data.write');if(w===false)canWrite=false;}catch(e){}
-    try{const me=await DB.doc('scores/'+UID).get();if(me.exists){const v=me.data();myBest=Number(v.best)||0;if(myBest>best){best=myBest;elBest.textContent=best;}}}catch(e){}
-    const to=setTimeout(()=>{if(!lbLoaded)lbStatus('Chưa kết nối được bảng xếp hạng, thử lại sau.');},10000);
-    DB.collection('scores').orderBy('best','desc').limit(50).onSnapshot(sn=>{
-      lbRows=sn.docs.map(cleanRow).filter(Boolean).slice(0,30);
-      if(!sn.metadata.fromCache){lbLoaded=true;clearTimeout(to);}
-      renderLB();if(!$('over').classList.contains('hide'))renderMini();
-    },e=>{clearTimeout(to);lbStatus('Không tải được bảng xếp hạng.');});
-  }catch(e){}
-})();
 
 /* ---------- vòng cập nhật ---------- */
 let focus=0,focusX=0,focusZ=0,zoom=1,az=AZ0,baseDist=11,fovBase=38;
@@ -1276,7 +1201,7 @@ addEventListener('resize',resize);resize();
 function stepPhysics(dt){
   if((state==='hover'||state==='menu')&&cur){
     const top=tower[tower.length-1],tp=top.group.position;
-    if(!window.__freeze)slide.phase+=slide.speed*dt;
+    slide.phase+=slide.speed*dt;
     const off=Math.sin(slide.phase)*SLIDE_A,gp=cur.group.position,rx=Math.cos(AZ0),rz=-Math.sin(AZ0);
     gp.x=tp.x+rx*off;gp.z=tp.z+rz*off;
     gp.y=tp.y+top.pitch+HOVER_H+Math.sin(time*3)*.04;
@@ -1361,16 +1286,11 @@ function loop(now){
 
 /* ---------- điều khiển ---------- */
 function startGame(){
-  ac();$('menu').classList.add('hide');$('over').classList.add('hide');$('lb').classList.add('hide');
+  ac();$('menu').classList.add('hide');$('over').classList.add('hide');
   resetGame();state='hover';updateSpeedBadge(false);
 }
-function openLB(){paused=true;renderLB();$('lb').classList.remove('hide');}
-function closeLB(){$('lb').classList.add('hide');paused=false;last=performance.now();}
 $('play').addEventListener('click',e=>{e.stopPropagation();startGame();});
 $('again').addEventListener('click',e=>{e.stopPropagation();startGame();});
-document.querySelectorAll('.lbOpen').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openLB();}));
-$('lbBtn').addEventListener('click',e=>{e.stopPropagation();openLB();});
-$('lbClose').addEventListener('click',e=>{e.stopPropagation();closeLB();});
 $('mute').addEventListener('click',e=>{e.stopPropagation();muted=!muted;$('mute').textContent=muted?'🔇':'🔊';if(!muted)ac();});
 addEventListener('pointerdown',e=>{
   if(paused)return;
@@ -1379,7 +1299,6 @@ addEventListener('pointerdown',e=>{
   if(state==='hover'){ac();drop();}
 });
 addEventListener('keydown',e=>{
-  if(e.code==='Escape'&&!$('lb').classList.contains('hide')){e.preventDefault();closeLB();return;}
   if(e.code==='KeyM'){muted=!muted;$('mute').textContent=muted?'🔇':'🔊';if(!muted)ac();return;}
   if(paused)return;
   if(e.code==='Space'||e.code==='Enter'||e.code==='ArrowDown'){
@@ -1393,14 +1312,6 @@ document.addEventListener('visibilitychange',()=>{last=performance.now();qAcc=0;
 
 /* bắt đầu ở màn hình menu: có sẵn 1 bánh đang trượt để nhìn */
 resetGame();state='menu';updateSpeedBadge(false);
-window.__pie={get state(){return state;},get levels(){return tower.length;},get score(){return score;},get bodies(){return bodies.length;},drop,start:startGame,
-  setPhase(p){slide.phase=p;},get ready(){return !!(cur&&cur.s>=1);},get margin(){return mmin;},get S(){return S.length();},tower,
-  get R(){return R;},get PIE_SCALE(){return PIE_SCALE;},get GRAV(){return GRAV;},get slideSpeed(){return slide.speed;},get speedTier(){return speedTier;},get playElapsed(){return playElapsed;},get paused(){return paused;},get pixelRatio(){return renderer.getPixelRatio();},
-  get cafeY(){return cafe.position.y;},get sideBulbsY(){return sideBulbs.map(b=>b.g.position.y);},
-  get focusX(){return focusX;},get focusZ(){return focusZ;},
-  get topTiltDeg(){if(!tower.length)return 0;const u=new V3(0,1,0).applyQuaternion(tower[tower.length-1].group.quaternion);return Math.acos(clamp(u.y,-1,1))*180/Math.PI;},
-  get curNDC(){if(!cur)return null;const v=cur.group.position.clone().project(cam);return {x:v.x,y:v.y};},
-  calcSlideSpeed};
 requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop);});
 
 })();
