@@ -314,20 +314,64 @@ ui = createUiController(initialSettings, {
   async onP2pCopy() {
     const url = online.getInviteUrl();
     if (!url) return;
+    let copied = false;
     try {
       await navigator.clipboard.writeText(url);
-      ui.setP2pStatus(`📋 Đã copy link mời! Gửi link này cho bạn bè vào phòng ${online.getState().roomCode}.`, {
-        role: online.getState().role,
-        isReady: online.getState().connected,
-        roomCode: online.getState().roomCode
-      });
+      copied = true;
     } catch (_) {
-      ui.setP2pStatus(`Link mời: ${url}`, {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (_) {}
+    }
+    ui.setP2pStatus(
+      copied
+        ? `📋 Đã copy link mời! Gửi link này cho bạn bè vào phòng ${online.getState().roomCode}.`
+        : `Link mời: ${url}`,
+      {
         role: online.getState().role,
         isReady: online.getState().connected,
         roomCode: online.getState().roomCode
-      });
+      }
+    );
+  },
+  async onP2pCopyCode(inputVal) {
+    const code = (online.getState().roomCode || String(inputVal || '')).trim().toUpperCase();
+    if (!code) return;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(code);
+      copied = true;
+    } catch (_) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (_) {}
     }
+    ui.setP2pStatus(
+      copied
+        ? `📋 Đã copy mã phòng ${code}! Gửi mã này cho bạn bè nhập vào.`
+        : `Mã phòng của bạn: ${code}`,
+      {
+        role: online.getState().role,
+        isReady: online.getState().connected,
+        roomCode: online.getState().roomCode || code
+      }
+    );
   },
   onP2pJoin(code, guestCharId, mode) {
     online.joinRoom(code, guestCharId, mode, invitedBroker);

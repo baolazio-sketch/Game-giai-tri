@@ -60,6 +60,7 @@ export function createUiController(initialSettings, handlers) {
   const aiDiffSection = document.getElementById('ai-diff-section');
   const p2pPanel = document.getElementById('p2p-panel');
   const btnP2pCreate = document.getElementById('btn-p2p-create');
+  const btnP2pCopyCode = document.getElementById('btn-p2p-copy-code');
   const btnP2pCopy = document.getElementById('btn-p2p-copy');
   const p2pCodeInput = document.getElementById('p2p-code-input');
   const btnP2pJoin = document.getElementById('btn-p2p-join');
@@ -533,6 +534,12 @@ export function createUiController(initialSettings, handlers) {
     if (handlers.onP2pCopy) handlers.onP2pCopy();
   });
 
+  if (btnP2pCopyCode) {
+    btnP2pCopyCode.addEventListener('click', () => {
+      if (handlers.onP2pCopyCode) handlers.onP2pCopyCode(p2pCodeInput.value);
+    });
+  }
+
   btnP2pJoin.addEventListener('click', () => {
     const guestChar = cfg.mode === 'p2p2v2' ? cfg.left2CharId : cfg.rightCharId;
     if (handlers.onP2pJoin) handlers.onP2pJoin(p2pCodeInput.value, guestChar, cfg.mode);
@@ -613,6 +620,7 @@ export function createUiController(initialSettings, handlers) {
     setP2pRoomCode(code) {
       p2pCodeInput.value = code || '';
       btnP2pCopy.disabled = !code;
+      if (btnP2pCopyCode) btnP2pCopyCode.disabled = !code;
     },
     setP2pStatus(text, { role = null, isReady = false, roomCode = '' } = {}) {
       p2pStatusEl.textContent = text;
@@ -621,6 +629,7 @@ export function createUiController(initialSettings, handlers) {
       if (roomCode) {
         p2pCodeInput.value = roomCode;
         btnP2pCopy.disabled = role !== 'host';
+        if (btnP2pCopyCode) btnP2pCopyCode.disabled = false;
       }
       syncModeDiffScoreUI();
     },

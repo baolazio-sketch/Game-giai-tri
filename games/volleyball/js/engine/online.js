@@ -527,7 +527,21 @@ export function createOnlineManager(callbacks = {}) {
   }
 
   async function joinRoom(rawCode, guestCharId, preferredMode = 'p2p', preferredBroker = null) {
-    const clean = String(rawCode || '').trim().toUpperCase();
+    let rawText = String(rawCode || '').trim();
+    let extractedBroker = preferredBroker;
+    let extractedMode = preferredMode;
+    if (rawText.includes('room=')) {
+      try {
+        const u = new URL(rawText);
+        rawText = u.searchParams.get('room') || rawText;
+        if (u.searchParams.has('b')) extractedBroker = u.searchParams.get('b');
+        if (u.searchParams.get('mode') === 'p2p2v2') extractedMode = 'p2p2v2';
+      } catch (_) {
+        const m = rawText.match(/room=([A-Za-z0-9]+)/i);
+        if (m) rawText = m[1];
+      }
+    }
+    const clean = rawText.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 10);
     if (!clean) {
       emitStatus('⚠️ Vui lòng nhập mã phòng.', false);
       return;
@@ -537,13 +551,13 @@ export function createOnlineManager(callbacks = {}) {
     const myToken = sessionToken;
     role = 'guest';
     roomCode = clean;
-    roomMode = preferredMode === 'p2p2v2' ? 'p2p2v2' : 'p2p';
+    roomMode = extractedMode === 'p2p2v2' ? 'p2p2v2' : 'p2p';
     guestCharCache = guestCharId || 'blaze';
     guestId = 'g_' + Math.random().toString(36).slice(2, 8);
     emitStatus(`⏳ Đang vào phòng ${clean}...`, false);
 
-    const parsedBroker = Number.isInteger(Number(preferredBroker)) && preferredBroker !== null && preferredBroker !== ''
-      ? Number(preferredBroker)
+    const parsedBroker = Number.isInteger(Number(extractedBroker)) && extractedBroker !== null && extractedBroker !== ''
+      ? Number(extractedBroker)
       : null;
 
     const tryOrder = parsedBroker !== null && parsedBroker >= 0 && parsedBroker < BROKERS.length

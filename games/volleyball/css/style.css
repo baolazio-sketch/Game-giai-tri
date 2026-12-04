@@ -806,12 +806,13 @@ canvas#gl {
 
 .p2p-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 
 .p2p-row .option-btn {
-  flex: 1;
+  flex: 1 1 108px;
 }
 
 .p2p-input {
