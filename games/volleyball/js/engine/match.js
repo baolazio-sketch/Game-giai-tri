@@ -15,7 +15,7 @@ import { getArenaById } from '../content/arenas.js';
 import { getBallById } from '../content/balls.js';
 import { createPhysicsState, resetEntitiesForServe, stepPhysics } from './physics.js';
 import { createComboManager } from './combo.js';
-import { createAiController } from './ai.js';
+import { createAiController, createAiPairController } from './ai.js';
 
 const NEUTRAL_INPUT = Object.freeze({
   left: false,
@@ -29,6 +29,7 @@ const NEUTRAL_INPUT = Object.freeze({
 function createAfkTracker() {
   return {
     left: { timer: 0, warned: false, lastX: 0, prevInput: { ...NEUTRAL_INPUT } },
+    left2: { timer: 0, warned: false, lastX: 0, prevInput: { ...NEUTRAL_INPUT } },
     right: { timer: 0, warned: false, lastX: 0, prevInput: { ...NEUTRAL_INPUT } }
   };
 }
@@ -60,16 +61,19 @@ export function createMatchController() {
   const phys = createPhysicsState();
   const combo = createComboManager();
   const ai = createAiController(DEFAULT_AI_DIFFICULTY);
+  const aiPair = createAiPairController(DEFAULT_AI_DIFFICULTY);
   let afkTracker = createAfkTracker();
 
   const state = {
-    mode: 'practice', // 'practice' | 'ai' | 'pvp'
+    mode: 'practice', // 'practice' | 'ai' | 'p2p' | 'p2p2v2'
     difficulty: DEFAULT_AI_DIFFICULTY,
     winScore: DEFAULT_WIN_SCORE,
     rallyRule: DEFAULT_RALLY_RULE,
     continuousDuration: CONTINUOUS_MATCH_DURATION,
     leftCharId: 'sparky',
+    left2CharId: 'robo_blue',
     rightCharId: 'blaze',
+    right2CharId: 'snow_bear',
     arenaId: 'beach',
     ballId: 'cartoon',
     phase: 'menu', // 'menu' | 'serve_ready' | 'playing' | 'point_scored' | 'match_over'
@@ -88,6 +92,7 @@ export function createMatchController() {
     comboCharged: combo.chargedTimer,
     afk: {
       left: { timer: 0, warned: false },
+      left2: { timer: 0, warned: false },
       right: { timer: 0, warned: false }
     },
     phys
@@ -96,6 +101,8 @@ export function createMatchController() {
   function syncAfkSnapshot() {
     state.afk.left.timer = afkTracker.left.timer;
     state.afk.left.warned = afkTracker.left.warned;
+    state.afk.left2.timer = afkTracker.left2.timer;
+    state.afk.left2.warned = afkTracker.left2.warned;
     state.afk.right.timer = afkTracker.right.timer;
     state.afk.right.warned = afkTracker.right.warned;
   }
@@ -103,6 +110,7 @@ export function createMatchController() {
   function resetAfk() {
     afkTracker = createAfkTracker();
     afkTracker.left.lastX = phys.p1.x;
+    afkTracker.left2.lastX = phys.p1b.x;
     afkTracker.right.lastX = phys.p2.x;
     syncAfkSnapshot();
   }
@@ -111,9 +119,11 @@ export function createMatchController() {
     return WIN_SCORE_OPTIONS.includes(v) ? v : DEFAULT_WIN_SCORE;
   }
 
-  function setLoadout({ leftCharId, rightCharId, arenaId, ballId, difficulty, rallyRule } = {}) {
+  function setLoadout({ leftCharId, left2CharId, rightCharId, right2CharId, arenaId, ballId, difficulty, rallyRule } = {}) {
     if (leftCharId) state.leftCharId = getCharacterById(leftCharId).id;
+    if (left2CharId) state.left2CharId = getCharacterById(left2CharId).id;
     if (rightCharId) state.rightCharId = getCharacterById(rightCharId).id;
+    if (right2CharId) state.right2CharId = getCharacterById(right2CharId).id;
     if (arenaId) state.arenaId = getArenaById(arenaId).id;
     if (ballId) state.ballId = getBallById(ballId).id;
     if (rallyRule === 'continuous' || rallyRule === 'classic') {
@@ -122,6 +132,7 @@ export function createMatchController() {
     if (difficulty && AI_DIFFICULTIES.includes(difficulty)) {
       state.difficulty = difficulty;
       ai.setDifficulty(difficulty);
+      aiPair.setDifficulty(difficulty);
     }
   }
 
@@ -131,14 +142,16 @@ export function createMatchController() {
     rallyRule = state.rallyRule,
     difficulty = state.difficulty,
     leftCharId = state.leftCharId,
+    left2CharId = state.left2CharId,
     rightCharId = state.rightCharId,
+    right2CharId = state.right2CharId,
     arenaId = state.arenaId,
     ballId = state.ballId
   } = {}) {
-    state.mode = ['practice', 'ai', 'pvp', 'p2p'].includes(mode) ? mode : 'practice';
+    state.mode = ['practice', 'ai', 'pvp', 'p2p', 'p2p2v2'].includes(mode) ? mode : 'practice';
     state.winScore = validateWinScore(Number(winScore));
     state.continuousDuration = CONTINUOUS_MATCH_DURATION;
-    setLoadout({ leftCharId, rightCharId, arenaId, ballId, difficulty, rallyRule });
+    setLoadout({ leftCharId, left2CharId, rightCharId, right2CharId, arenaId, ballId, difficulty, rallyRule });
 
     state.scores.left = 0;
     state.scores.right = 0;
@@ -154,7 +167,8 @@ export function createMatchController() {
 
     combo.reset();
     ai.reset();
-    resetEntitiesForServe(phys, state.serveSide);
+    aiPair.reset();
+    resetEntitiesForServe(phys, state.serveSide, { is2v2: state.mode === 'p2p2v2' });
     resetAfk();
 
     if (state.mode === 'practice') {
@@ -174,7 +188,9 @@ export function createMatchController() {
       rallyRule: state.rallyRule,
       difficulty: state.difficulty,
       leftCharId: state.leftCharId,
+      left2CharId: state.left2CharId,
       rightCharId: state.rightCharId,
+      right2CharId: state.right2CharId,
       arenaId: state.arenaId,
       ballId: state.ballId
     });
@@ -201,12 +217,15 @@ export function createMatchController() {
     state.paused = false;
     state.phaseTimer = 0;
     combo.reset();
-    resetEntitiesForServe(phys, 'left');
+    resetEntitiesForServe(phys, 'left', { is2v2: state.mode === 'p2p2v2' });
     resetAfk();
   }
 
   function getCharForSide(side) {
-    return getCharacterById(side === 'left' ? state.leftCharId : state.rightCharId);
+    if (side === 'left2') return getCharacterById(state.left2CharId);
+    if (side === 'right2') return getCharacterById(state.right2CharId);
+    if (side === 'right') return getCharacterById(state.rightCharId);
+    return getCharacterById(state.leftCharId);
   }
 
   function updateAfkForSide(side, player, input, dt, events) {
@@ -237,7 +256,7 @@ export function createMatchController() {
     return false;
   }
 
-  function step(dt, p1Input = NEUTRAL_INPUT, p2Input = NEUTRAL_INPUT) {
+  function step(dt, p1Input = NEUTRAL_INPUT, p2Input = NEUTRAL_INPUT, p1bInput = NEUTRAL_INPUT) {
     if (state.paused || state.phase === 'menu' || state.phase === 'match_over') {
       return { events: [], state };
     }
@@ -245,23 +264,40 @@ export function createMatchController() {
     state.matchTime += dt;
     combo.step(dt);
 
-    const effectiveP2Input = state.mode === 'ai'
-      ? ai.step(phys, dt, { canCombo: combo.canActivate('right') })
-      : (state.mode === 'pvp' || state.mode === 'p2p')
-        ? p2Input
-        : (p2Input === NEUTRAL_INPUT ? ai.step(phys, dt, { canCombo: false }) : p2Input);
+    const is2v2 = state.mode === 'p2p2v2';
+    let effectiveP2Input = NEUTRAL_INPUT;
+    let effectiveP2bInput = NEUTRAL_INPUT;
+
+    if (is2v2) {
+      const pair = aiPair.stepPair(phys, dt, {
+        canCombo1: combo.canActivate('right'),
+        canCombo2: combo.canActivate('right2')
+      });
+      effectiveP2Input = pair.p2;
+      effectiveP2bInput = pair.p2b;
+    } else if (state.mode === 'ai') {
+      effectiveP2Input = ai.step(phys, dt, { canCombo: combo.canActivate('right') });
+    } else if (state.mode === 'pvp' || state.mode === 'p2p') {
+      effectiveP2Input = p2Input;
+    } else {
+      effectiveP2Input = p2Input === NEUTRAL_INPUT ? ai.step(phys, dt, { canCombo: false }) : p2Input;
+    }
 
     if (state.phase === 'serve_ready') {
       const events = stepPhysics(phys, p1Input, effectiveP2Input, dt, {
         mode: 'match',
         allowScoring: false,
-        freezeBall: true
+        freezeBall: true,
+        is2v2,
+        p1bInput,
+        p2bInput: effectiveP2bInput
       });
       state.phaseTimer -= dt;
       if (state.phaseTimer <= 0) {
         state.phase = 'playing';
         state.phaseTimer = 0;
         afkTracker.left.lastX = phys.p1.x;
+        afkTracker.left2.lastX = phys.p1b.x;
         afkTracker.right.lastX = phys.p2.x;
       }
       return { events, state };
@@ -271,7 +307,10 @@ export function createMatchController() {
       const events = stepPhysics(phys, p1Input, effectiveP2Input, dt, {
         mode: 'match',
         allowScoring: false,
-        freezeBall: false
+        freezeBall: false,
+        is2v2,
+        p1bInput,
+        p2bInput: effectiveP2bInput
       });
       state.phaseTimer -= dt;
       if (state.phaseTimer <= 0) {
@@ -281,7 +320,7 @@ export function createMatchController() {
           state.winReason = 'score';
           events.push({ type: 'match_over', winner: state.winner, reason: 'score' });
         } else {
-          resetEntitiesForServe(phys, state.serveSide);
+          resetEntitiesForServe(phys, state.serveSide, { is2v2 });
           state.phase = 'serve_ready';
           state.phaseTimer = SERVE_READY_DURATION;
         }
@@ -300,6 +339,15 @@ export function createMatchController() {
         y: phys.p1.y
       });
     }
+    if (is2v2 && p1bInput.combo && combo.tryActivate('left2')) {
+      preEvents.push({
+        type: 'combo_activate',
+        playerId: 'left2',
+        combo: getCharForSide('left2').combo,
+        x: phys.p1b.x,
+        y: phys.p1b.y
+      });
+    }
     if (effectiveP2Input.combo && combo.tryActivate('right')) {
       preEvents.push({
         type: 'combo_activate',
@@ -307,6 +355,15 @@ export function createMatchController() {
         combo: getCharForSide('right').combo,
         x: phys.p2.x,
         y: phys.p2.y
+      });
+    }
+    if (is2v2 && effectiveP2bInput.combo && combo.tryActivate('right2')) {
+      preEvents.push({
+        type: 'combo_activate',
+        playerId: 'right2',
+        combo: getCharForSide('right2').combo,
+        x: phys.p2b.x,
+        y: phys.p2b.y
       });
     }
 
@@ -317,6 +374,9 @@ export function createMatchController() {
       allowScoring: !isPractice,
       continuous: isContinuous,
       freezeBall: false,
+      is2v2,
+      p1bInput,
+      p2bInput: effectiveP2bInput,
       consumeCombo(side) {
         if (combo.consumeChargeIfReady(side)) {
           return getCharForSide(side).combo;
@@ -358,7 +418,7 @@ export function createMatchController() {
           state.phaseTimer = POINT_CELEBRATION_DURATION;
         }
       } else if (ev.type === 'dead_ball_reset' && isContinuous) {
-        resetEntitiesForServe(phys, state.serveSide);
+        resetEntitiesForServe(phys, state.serveSide, { is2v2 });
         state.phase = 'serve_ready';
         state.phaseTimer = SERVE_READY_DURATION;
       }
@@ -382,7 +442,9 @@ export function createMatchController() {
     // AFK check ONLY during active match play (disabled in Practice Mode)
     if (!isPractice && state.phase === 'playing') {
       const forfeitedLeft = updateAfkForSide('left', phys.p1, p1Input, dt, events);
-      if (!forfeitedLeft && (state.mode === 'pvp' || state.mode === 'p2p')) {
+      if (!forfeitedLeft && state.mode === 'p2p2v2') {
+        updateAfkForSide('left2', phys.p1b, p1bInput, dt, events);
+      } else if (!forfeitedLeft && (state.mode === 'pvp' || state.mode === 'p2p')) {
         updateAfkForSide('right', phys.p2, effectiveP2Input, dt, events);
       }
     }

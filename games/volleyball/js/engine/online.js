@@ -1,14 +1,25 @@
 const PEER_PREFIX = 'arcade-volley-3d-';
 const PEER_CONFIG = {
   debug: 0,
-  pingInterval: 5000,
+  pingInterval: 4000,
   config: {
+    iceCandidatePoolSize: 4,
+    iceTransportPolicy: 'all',
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
       { urls: 'stun:stun2.l.google.com:19302' },
-      { urls: 'stun:stun3.l.google.com:19302' },
-      { urls: 'stun:global.stun.twilio.com:3478' }
+      { urls: 'stun:global.stun.twilio.com:3478' },
+      {
+        urls: [
+          'turn:openrelay.metered.ca:80',
+          'turn:openrelay.metered.ca:80?transport=tcp',
+          'turn:openrelay.metered.ca:443',
+          'turns:openrelay.metered.ca:443?transport=tcp'
+        ],
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      }
     ]
   }
 };
@@ -38,11 +49,14 @@ export function createOnlineManager(callbacks = {}) {
   let conn = null;
   let role = null; // 'host' | 'guest' | null
   let roomCode = '';
+  let roomMode = 'p2p'; // 'p2p' | 'p2p2v2'
   let connected = false;
   let openTimeoutId = 0;
+  let wakeLock = null;
+  let retryCancelled = false;
 
   function emitStatus(text, isReady = false) {
-    if (callbacks.onStatus) callbacks.onStatus(text, { role, roomCode, connected, isReady });
+    if (callbacks.onStatus) callbacks.onStatus(text, { role, roomCode, roomMode, connected, isReady });
   }
 
   function clearOpenTimeout() {
@@ -52,8 +66,39 @@ export function createOnlineManager(callbacks = {}) {
     }
   }
 
+  async function requestWakeLock() {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.wakeLock && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener?.('release', () => { wakeLock = null; });
+      }
+    } catch (_) {}
+  }
+
+  function releaseWakeLock() {
+    if (wakeLock) {
+      try { wakeLock.release(); } catch (_) {}
+      wakeLock = null;
+    }
+  }
+
+  function onHostVisibility() {
+    if (typeof document !== 'undefined' && !document.hidden && role === 'host') {
+      requestWakeLock();
+      if (peer && !peer.destroyed && peer.disconnected) {
+        try { peer.reconnect(); } catch (_) {}
+      }
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onHostVisibility);
+  }
+
   function cleanup() {
+    retryCancelled = true;
     clearOpenTimeout();
+    releaseWakeLock();
     connected = false;
     if (conn) {
       try { conn.close(); } catch (_) {}
@@ -89,9 +134,12 @@ export function createOnlineManager(callbacks = {}) {
     if (!ok) return;
 
     cleanup();
+    retryCancelled = false;
     role = 'host';
+    roomMode = hostLoadout?.mode === 'p2p2v2' ? 'p2p2v2' : 'p2p';
     roomCode = randomRoomCode();
     emitStatus(`⏳ Đang tạo phòng ${roomCode}...`, false);
+    requestWakeLock();
 
     try {
       peer = new window.Peer(PEER_PREFIX + roomCode, PEER_CONFIG);
@@ -104,11 +152,12 @@ export function createOnlineManager(callbacks = {}) {
       if (peer && !peer.open) {
         emitStatus('⚠️ Kết nối máy chủ tạo phòng quá lâu. Vui lòng bấm Tạo phòng lại.', false);
       }
-    }, 10000);
+    }, 12000);
 
     peer.on('open', () => {
       clearOpenTimeout();
-      emitStatus(`✅ Mã phòng: ${roomCode} — Đang chờ bạn bè vào...`, false);
+      const modeTag = roomMode === 'p2p2v2' ? '2vs2' : '1v1';
+      emitStatus(`✅ Mã phòng ${modeTag}: ${roomCode} — Đang chờ bạn bè vào... (Giữ màn hình mở)`, false);
     });
 
     peer.on('connection', (incoming) => {
@@ -151,19 +200,20 @@ export function createOnlineManager(callbacks = {}) {
     });
   }
 
-  async function joinRoom(rawCode, guestCharId) {
-    const clean = String(rawCode || '').trim().toUpperCase();
-    if (!clean) {
-      emitStatus('⚠️ Vui lòng nhập mã phòng.', false);
-      return;
+  function attemptGuestJoin(clean, guestCharId, attempt, maxAttempts) {
+    if (retryCancelled || connected) return;
+    if (attempt > 1) {
+      emitStatus(`🔄 Đang thử kết nối qua máy chủ trung gian (${attempt}/${maxAttempts})...`, false);
     }
-    emitStatus(`⏳ Đang kết nối tới phòng ${clean}...`, false);
-    const ok = await ensurePeerJs();
-    if (!ok) return;
 
-    cleanup();
-    role = 'guest';
-    roomCode = clean;
+    if (conn) {
+      try { conn.close(); } catch (_) {}
+      conn = null;
+    }
+    if (peer) {
+      try { peer.destroy(); } catch (_) {}
+      peer = null;
+    }
 
     try {
       peer = new window.Peer(PEER_CONFIG);
@@ -172,16 +222,28 @@ export function createOnlineManager(callbacks = {}) {
       return;
     }
 
-    openTimeoutId = setTimeout(() => {
-      if (!connected) {
-        emitStatus(`⚠️ Không tìm thấy phòng ${clean} hoặc mạng chặn WebRTC.`, false);
+    let settled = false;
+    const retryOrFail = (reasonType) => {
+      if (settled || connected || retryCancelled) return;
+      settled = true;
+      clearOpenTimeout();
+      if (attempt < maxAttempts) {
+        setTimeout(() => attemptGuestJoin(clean, guestCharId, attempt + 1, maxAttempts), 900);
+      } else if (reasonType === 'peer-unavailable') {
+        emitStatus(`❌ Không tìm thấy phòng ${clean}. Kiểm tra lại mã hoặc chủ phòng đã thoát/tắt tab.`, false);
+      } else {
+        emitStatus(`⚠️ Không thể xuyên mạng (NAT/WebRTC) vào phòng ${clean}. Hãy thử đổi WiFi/4G hoặc tạo phòng mới.`, false);
       }
-    }, 10000);
+    };
+
+    openTimeoutId = setTimeout(() => retryOrFail('timeout'), 6500);
 
     peer.on('open', () => {
-      const outgoing = peer.connect(PEER_PREFIX + clean, { reliable: false });
+      if (settled || retryCancelled) return;
+      const outgoing = peer.connect(PEER_PREFIX + clean, { reliable: true });
       conn = outgoing;
       outgoing.on('open', () => {
+        settled = true;
         clearOpenTimeout();
         connected = true;
         emitStatus(`✅ Đã vào phòng ${clean}! Chờ chủ phòng bấm Bắt đầu.`, false);
@@ -198,17 +260,36 @@ export function createOnlineManager(callbacks = {}) {
         }
       });
       outgoing.on('close', () => {
+        if (!connected) return;
         connected = false;
         conn = null;
         emitStatus('⚠️ Chủ phòng đã đóng kết nối.', false);
         if (callbacks.onDisconnect) callbacks.onDisconnect('host_left');
       });
+      outgoing.on('error', () => retryOrFail('conn-error'));
     });
 
     peer.on('error', (err) => {
-      clearOpenTimeout();
-      emitStatus(`❌ Lỗi kết nối: ${err.type || err.message || 'Không tìm thấy phòng'}`, false);
+      retryOrFail(err?.type || 'error');
     });
+  }
+
+  async function joinRoom(rawCode, guestCharId, preferredMode = 'p2p') {
+    const clean = String(rawCode || '').trim().toUpperCase();
+    if (!clean) {
+      emitStatus('⚠️ Vui lòng nhập mã phòng.', false);
+      return;
+    }
+    emitStatus(`⏳ Đang kết nối tới phòng ${clean}...`, false);
+    const ok = await ensurePeerJs();
+    if (!ok) return;
+
+    cleanup();
+    retryCancelled = false;
+    role = 'guest';
+    roomCode = clean;
+    roomMode = preferredMode === 'p2p2v2' ? 'p2p2v2' : 'p2p';
+    attemptGuestJoin(clean, guestCharId, 1, 3);
   }
 
   function sendGuestChar(charId) {
@@ -243,7 +324,8 @@ export function createOnlineManager(callbacks = {}) {
 
   function getInviteUrl() {
     if (!roomCode) return '';
-    return `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+    const modeParam = roomMode === 'p2p2v2' ? '&mode=p2p2v2' : '';
+    return `${window.location.origin}${window.location.pathname}?room=${roomCode}${modeParam}`;
   }
 
   return {
@@ -257,7 +339,7 @@ export function createOnlineManager(callbacks = {}) {
     getInviteUrl,
     cleanup,
     getState() {
-      return { role, roomCode, connected };
+      return { role, roomCode, roomMode, connected };
     }
   };
 }

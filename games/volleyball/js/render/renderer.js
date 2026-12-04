@@ -290,15 +290,25 @@ export function createSceneRenderer(canvas, popupContainer) {
 
   const p1Shadow = createContactShadow(PLAYER_R * 1.14);
   p1Shadow.position.z = -0.18;
+  const p1bShadow = createContactShadow(PLAYER_R * 1.14);
+  p1bShadow.position.z = 0.04;
+  p1bShadow.visible = false;
   const p2Shadow = createContactShadow(PLAYER_R * 1.14);
   p2Shadow.position.z = -0.18;
+  const p2bShadow = createContactShadow(PLAYER_R * 1.14);
+  p2bShadow.position.z = 0.04;
+  p2bShadow.visible = false;
   const ballShadow = createContactShadow(BALL_R * 0.92);
   ballShadow.position.z = 0.28;
 
   let p1Mesh = null;
+  let p1bMesh = null;
   let p2Mesh = null;
+  let p2bMesh = null;
   let currentLeftCharId = '';
+  let currentLeft2CharId = '';
   let currentRightCharId = '';
+  let currentRight2CharId = '';
   let currentArenaId = '';
   let currentBallId = '';
 
@@ -308,7 +318,9 @@ export function createSceneRenderer(canvas, popupContainer) {
 
   const animTimers = {
     left: { hitFlash: 0, comboFlash: 0, landTimer: 0 },
-    right: { hitFlash: 0, comboFlash: 0, landTimer: 0 }
+    left2: { hitFlash: 0, comboFlash: 0, landTimer: 0 },
+    right: { hitFlash: 0, comboFlash: 0, landTimer: 0 },
+    right2: { hitFlash: 0, comboFlash: 0, landTimer: 0 }
   };
 
   let shakeIntensity = 0;
@@ -329,7 +341,7 @@ export function createSceneRenderer(canvas, popupContainer) {
     shakeIntensity = Math.min(0.42, shakeIntensity + amount);
   }
 
-  function setCharacters(leftCharDef, rightCharDef) {
+  function setCharacters(leftCharDef, rightCharDef, left2CharDef = null, right2CharDef = null) {
     if (leftCharDef.id !== currentLeftCharId) {
       if (p1Mesh) {
         scene.remove(p1Mesh);
@@ -347,6 +359,24 @@ export function createSceneRenderer(canvas, popupContainer) {
       p2Mesh = createChibiRig(rightCharDef, 1);
       scene.add(p2Mesh);
       currentRightCharId = rightCharDef.id;
+    }
+    if (left2CharDef && left2CharDef.id !== currentLeft2CharId) {
+      if (p1bMesh) {
+        scene.remove(p1bMesh);
+        disposeChibiRig(p1bMesh);
+      }
+      p1bMesh = createChibiRig(left2CharDef, -1);
+      scene.add(p1bMesh);
+      currentLeft2CharId = left2CharDef.id;
+    }
+    if (right2CharDef && right2CharDef.id !== currentRight2CharId) {
+      if (p2bMesh) {
+        scene.remove(p2bMesh);
+        disposeChibiRig(p2bMesh);
+      }
+      p2bMesh = createChibiRig(right2CharDef, 1);
+      scene.add(p2bMesh);
+      currentRight2CharId = right2CharDef.id;
     }
   }
 
@@ -473,7 +503,13 @@ export function createSceneRenderer(canvas, popupContainer) {
   }
 
   function applyMatchLoadout(matchState) {
-    setCharacters(getCharacterById(matchState.leftCharId), getCharacterById(matchState.rightCharId));
+    const is2v2 = matchState.mode === 'p2p2v2';
+    setCharacters(
+      getCharacterById(matchState.leftCharId),
+      getCharacterById(matchState.rightCharId),
+      is2v2 ? getCharacterById(matchState.left2CharId || 'robo_blue') : null,
+      is2v2 ? getCharacterById(matchState.right2CharId || 'snow_bear') : null
+    );
     setArena(getArenaById(matchState.arenaId));
     setBallSkin(getBallById(matchState.ballId));
   }
@@ -570,10 +606,11 @@ export function createSceneRenderer(canvas, popupContainer) {
     applyMatchLoadout(matchState);
 
     const phys = matchState.phys;
+    const is2v2 = matchState.mode === 'p2p2v2';
     const dt = matchState.paused ? 0 : rawDt;
 
     if (dt > 0) {
-      for (const side of ['left', 'right']) {
+      for (const side of ['left', 'left2', 'right', 'right2']) {
         const t = animTimers[side];
         if (t.hitFlash > 0) t.hitFlash = Math.max(0, t.hitFlash - dt);
         if (t.comboFlash > 0) t.comboFlash = Math.max(0, t.comboFlash - dt);
@@ -598,8 +635,11 @@ export function createSceneRenderer(canvas, popupContainer) {
     }
 
     const pVisualLift = PLAYER_R * 0.20;
+    const backZ = is2v2 ? -0.32 : -0.18;
+    const frontZ = 0.04;
+
     if (p1Mesh) {
-      p1Mesh.position.set(phys.p1.x, phys.p1.y + pVisualLift, -0.18);
+      p1Mesh.position.set(phys.p1.x, phys.p1.y + pVisualLift, backZ);
       updateChibiRig(p1Mesh, {
         animState: resolveAnimState('left', phys.p1, matchState),
         vx: phys.p1.vx,
@@ -614,8 +654,27 @@ export function createSceneRenderer(canvas, popupContainer) {
       }, dt);
     }
 
+    if (p1bMesh) {
+      p1bMesh.visible = is2v2;
+      if (is2v2 && phys.p1b) {
+        p1bMesh.position.set(phys.p1b.x, phys.p1b.y + pVisualLift, frontZ);
+        updateChibiRig(p1bMesh, {
+          animState: resolveAnimState('left2', phys.p1b, matchState),
+          vx: phys.p1b.vx,
+          vy: phys.p1b.vy,
+          onGround: phys.p1b.onGround,
+          diving: phys.p1b.diveTimer > 0,
+          diveDir: phys.p1b.diveDir,
+          comboCharged: (matchState.comboCharged.left2 || 0) > 0,
+          comboFlash: animTimers.left2.comboFlash,
+          hitFlash: animTimers.left2.hitFlash,
+          side: -1
+        }, dt);
+      }
+    }
+
     if (p2Mesh) {
-      p2Mesh.position.set(phys.p2.x, phys.p2.y + pVisualLift, -0.18);
+      p2Mesh.position.set(phys.p2.x, phys.p2.y + pVisualLift, backZ);
       updateChibiRig(p2Mesh, {
         animState: resolveAnimState('right', phys.p2, matchState),
         vx: phys.p2.vx,
@@ -630,14 +689,43 @@ export function createSceneRenderer(canvas, popupContainer) {
       }, dt);
     }
 
+    if (p2bMesh) {
+      p2bMesh.visible = is2v2;
+      if (is2v2 && phys.p2b) {
+        p2bMesh.position.set(phys.p2b.x, phys.p2b.y + pVisualLift, frontZ);
+        updateChibiRig(p2bMesh, {
+          animState: resolveAnimState('right2', phys.p2b, matchState),
+          vx: phys.p2b.vx,
+          vy: phys.p2b.vy,
+          onGround: phys.p2b.onGround,
+          diving: phys.p2b.diveTimer > 0,
+          diveDir: phys.p2b.diveDir,
+          comboCharged: (matchState.comboCharged.right2 || 0) > 0,
+          comboFlash: animTimers.right2.comboFlash,
+          hitFlash: animTimers.right2.hitFlash,
+          side: 1
+        }, dt);
+      }
+    }
+
     updateShadow(p1Shadow, phys.p1.x, phys.p1.y, PLAYER_R);
+    p1Shadow.position.z = backZ;
+    p1bShadow.visible = is2v2;
+    if (is2v2 && phys.p1b) updateShadow(p1bShadow, phys.p1b.x, phys.p1b.y, PLAYER_R);
+
     updateShadow(p2Shadow, phys.p2.x, phys.p2.y, PLAYER_R);
+    p2Shadow.position.z = backZ;
+    p2bShadow.visible = is2v2;
+    if (is2v2 && phys.p2b) updateShadow(p2bShadow, phys.p2b.x, phys.p2b.y, PLAYER_R);
 
     // Visual-only separation guard so +20% chibi mesh never covers the ball
     let renderBallX = phys.ball.x;
     let renderBallY = phys.ball.y;
     const minVisualDist = PLAYER_R * 1.18 + BALL_R;
-    for (const pl of [phys.p1, phys.p2]) {
+    const activePlayers = is2v2 && phys.p1b && phys.p2b
+      ? [phys.p1, phys.p1b, phys.p2, phys.p2b]
+      : [phys.p1, phys.p2];
+    for (const pl of activePlayers) {
       const dx = renderBallX - pl.x;
       const dy = renderBallY - (pl.y + pVisualLift * 0.6);
       const d = Math.hypot(dx, dy);
@@ -653,9 +741,13 @@ export function createSceneRenderer(canvas, popupContainer) {
     ballSphere.rotation.z = phys.ball.rot;
     ballSphere.rotation.y += dt * 0.6;
     const comboTrailActive = Boolean(phys.ball.comboFx);
-    const comboOwnerChar = comboTrailActive
-      ? getCharacterById(phys.ball.comboFx.ownerSide === 'right' ? matchState.rightCharId : matchState.leftCharId)
-      : null;
+    const ownerPid = comboTrailActive ? (phys.ball.comboFx.ownerPlayerId || phys.ball.comboFx.ownerSide) : null;
+    const ownerCharId = ownerPid === 'left2'
+      ? matchState.left2CharId
+      : (ownerPid === 'right2'
+        ? matchState.right2CharId
+        : (ownerPid === 'right' ? matchState.rightCharId : matchState.leftCharId));
+    const comboOwnerChar = comboTrailActive ? getCharacterById(ownerCharId) : null;
     const comboPrimaryHex = comboTrailActive
       ? (comboOwnerChar ? comboOwnerChar.palette.body : phys.ball.comboFx.colorPrimary)
       : 0xfacc15;
@@ -803,14 +895,18 @@ export function createSceneRenderer(canvas, popupContainer) {
     shakeIntensity = 0;
     if (offscreenBallEl) offscreenBallEl.style.display = 'none';
     animTimers.left = { hitFlash: 0, comboFlash: 0, landTimer: 0 };
+    animTimers.left2 = { hitFlash: 0, comboFlash: 0, landTimer: 0 };
     animTimers.right = { hitFlash: 0, comboFlash: 0, landTimer: 0 };
+    animTimers.right2 = { hitFlash: 0, comboFlash: 0, landTimer: 0 };
   }
 
   function dispose() {
     clearVfx();
     vfx.dispose();
     if (p1Mesh) disposeChibiRig(p1Mesh);
+    if (p1bMesh) disposeChibiRig(p1bMesh);
     if (p2Mesh) disposeChibiRig(p2Mesh);
+    if (p2bMesh) disposeChibiRig(p2bMesh);
     disposeGroupContents(backdropGroup);
     disposeGroupContents(ambientGroup);
     if (currentBallTex) currentBallTex.dispose();

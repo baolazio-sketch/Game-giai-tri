@@ -170,20 +170,26 @@ export function createUiController(initialSettings, handlers) {
     const isPractice = cfg.mode === 'practice';
     const isContinuous = cfg.rallyRule === 'continuous';
     const isAi = cfg.mode === 'ai';
-    const isP2p = cfg.mode === 'p2p';
+    const is2v2 = cfg.mode === 'p2p2v2';
+    const isOnline = cfg.mode === 'p2p' || is2v2;
     if (rallyRuleSection) rallyRuleSection.classList.toggle('dimmed', false);
     rallyRuleTabs.forEach((b) => { b.disabled = false; });
     scoreSection.classList.toggle('dimmed', isPractice || isContinuous);
     scorePills.forEach((b) => { b.disabled = isPractice || isContinuous; });
-    aiDiffSection.classList.toggle('dimmed', !isAi);
-    diffTabs.forEach((b) => { b.disabled = !isAi; });
-    p2pPanel.classList.toggle('hidden', !isP2p);
+    aiDiffSection.classList.toggle('dimmed', !(isAi || is2v2));
+    diffTabs.forEach((b) => { b.disabled = !(isAi || is2v2); });
+    p2pPanel.classList.toggle('hidden', !isOnline);
 
-    if (isP2p) {
+    if (charSideTabs[0] && charSideTabs[1]) {
+      charSideTabs[0].textContent = is2v2 ? 'P1 (Chủ phòng)' : 'P1 (Trái)';
+      charSideTabs[1].textContent = is2v2 ? 'P2 (Đồng đội)' : 'P2 / Máy (Phải)';
+    }
+
+    if (isOnline) {
       btnStart.disabled = !(p2pRole === 'host' && p2pReady);
       btnStart.textContent = p2pRole === 'guest'
         ? 'ĐANG CHỜ CHỦ PHÒNG...'
-        : (p2pReady ? 'BẮT ĐẦU TRẬN ĐẤU!' : 'TẠO HOẶC VÀO PHÒNG TRƯỚC');
+        : (p2pReady ? (is2v2 ? 'BẮT ĐẦU 2vs2!' : 'BẮT ĐẦU TRẬN ĐẤU!') : 'TẠO HOẶC VÀO PHÒNG TRƯỚC');
     } else {
       btnStart.disabled = false;
       btnStart.textContent = 'BẮT ĐẦU TRẬN ĐẤU!';
@@ -206,9 +212,17 @@ export function createUiController(initialSettings, handlers) {
     });
   }
 
+  function getActiveCharSlotKey() {
+    if (cfg.mode === 'p2p2v2') {
+      return editingSide === 'left' ? 'leftCharId' : 'left2CharId';
+    }
+    return editingSide === 'left' ? 'leftCharId' : 'rightCharId';
+  }
+
   function renderCharacterGrid() {
     charGrid.textContent = '';
-    const selectedId = editingSide === 'left' ? cfg.leftCharId : cfg.rightCharId;
+    const slotKey = getActiveCharSlotKey();
+    const selectedId = cfg[slotKey];
     const list = activeGroup === 'all'
       ? CHARACTERS
       : CHARACTERS.filter((c) => c.group === activeGroup);
@@ -230,8 +244,7 @@ export function createUiController(initialSettings, handlers) {
 
       card.append(dot, nm);
       card.addEventListener('click', () => {
-        if (editingSide === 'left') cfg.leftCharId = c.id;
-        else cfg.rightCharId = c.id;
+        cfg[getActiveCharSlotKey()] = c.id;
         renderCharacterGrid();
         updateComboPreview();
         handlers.onLoadoutPreview(cfg);
@@ -259,27 +272,40 @@ export function createUiController(initialSettings, handlers) {
   }
 
   function updateComboPreview() {
-    const ch = getCharacterById(editingSide === 'left' ? cfg.leftCharId : cfg.rightCharId);
-    const sideLabel = editingSide === 'left' ? 'P1' : 'P2/AI';
-    charComboPreview.textContent = `${sideLabel}: ${ch.badge} ${ch.name} • Tuyệt chiêu: ${ch.combo.name}`;
+    const ch = getCharacterById(cfg[getActiveCharSlotKey()]);
+    const is2v2 = cfg.mode === 'p2p2v2';
+    const sideLabel = is2v2
+      ? (editingSide === 'left' ? 'P1' : 'P2')
+      : (editingSide === 'left' ? 'P1' : 'P2/AI');
+    charComboPreview.textContent = `${sideLabel}: ${ch.badge} ${ch.name} • Tuyệt chiêu SPIKE: ${ch.combo.name}`;
     if (charSummary) {
       const leftChar = getCharacterById(cfg.leftCharId);
-      const rightChar = getCharacterById(cfg.rightCharId);
-      charSummary.textContent = `P1: ${leftChar.badge} ${leftChar.name}  •  P2/Máy: ${rightChar.badge} ${rightChar.name}`;
+      if (is2v2) {
+        const left2Char = getCharacterById(cfg.left2CharId || 'robo_blue');
+        charSummary.textContent = `Đội bạn — P1: ${leftChar.badge} ${leftChar.name} • P2: ${left2Char.badge} ${left2Char.name} vs 2 Máy`;
+      } else {
+        const rightChar = getCharacterById(cfg.rightCharId);
+        charSummary.textContent = `P1: ${leftChar.badge} ${leftChar.name}  •  P2/Máy: ${rightChar.badge} ${rightChar.name}`;
+      }
     }
   }
 
   function randomizeCharacters() {
-    if (cfg.mode === 'p2p' && p2pRole === 'guest') {
-      cfg.rightCharId = pickRandomId(CHARACTERS, [cfg.rightCharId]);
-    } else if (cfg.mode === 'p2p' && p2pRole === 'host') {
+    const is2v2 = cfg.mode === 'p2p2v2';
+    const isOnline = cfg.mode === 'p2p' || is2v2;
+    if (isOnline && p2pRole === 'guest') {
+      if (is2v2) cfg.left2CharId = pickRandomId(CHARACTERS, [cfg.left2CharId, cfg.leftCharId]);
+      else cfg.rightCharId = pickRandomId(CHARACTERS, [cfg.rightCharId]);
+    } else if (isOnline && p2pRole === 'host') {
       cfg.leftCharId = pickRandomId(CHARACTERS, [cfg.leftCharId]);
     } else if (charsExpanded) {
-      if (editingSide === 'left') {
-        cfg.leftCharId = pickRandomId(CHARACTERS, [cfg.leftCharId]);
-      } else {
-        cfg.rightCharId = pickRandomId(CHARACTERS, [cfg.rightCharId]);
-      }
+      const slot = getActiveCharSlotKey();
+      cfg[slot] = pickRandomId(CHARACTERS, [cfg[slot]]);
+    } else if (is2v2) {
+      cfg.leftCharId = pickRandomId(CHARACTERS, [cfg.leftCharId]);
+      cfg.left2CharId = pickRandomId(CHARACTERS, [cfg.left2CharId, cfg.leftCharId]);
+      cfg.rightCharId = pickRandomId(CHARACTERS, [cfg.rightCharId]);
+      cfg.right2CharId = pickRandomId(CHARACTERS, [cfg.right2CharId, cfg.rightCharId]);
     } else {
       cfg.leftCharId = pickRandomId(CHARACTERS, [cfg.leftCharId]);
       cfg.rightCharId = pickRandomId(CHARACTERS, [cfg.rightCharId, cfg.leftCharId]);
@@ -384,6 +410,7 @@ export function createUiController(initialSettings, handlers) {
   modeTabs.forEach((b) => b.addEventListener('click', () => {
     cfg.mode = b.dataset.mode;
     syncModeDiffScoreUI();
+    renderCharacterGrid();
     handlers.onSettingsChange({ mode: cfg.mode });
   }));
 
@@ -507,7 +534,8 @@ export function createUiController(initialSettings, handlers) {
   });
 
   btnP2pJoin.addEventListener('click', () => {
-    if (handlers.onP2pJoin) handlers.onP2pJoin(p2pCodeInput.value, cfg.rightCharId);
+    const guestChar = cfg.mode === 'p2p2v2' ? cfg.left2CharId : cfg.rightCharId;
+    if (handlers.onP2pJoin) handlers.onP2pJoin(p2pCodeInput.value, guestChar, cfg.mode);
   });
 
   if (btnToggleChars) {
@@ -656,6 +684,7 @@ export function createUiController(initialSettings, handlers) {
       comboBarLeft.classList.toggle('show', !inMenu);
       comboBarRight.classList.toggle('show', !inMenu);
 
+      const is2v2 = matchState.mode === 'p2p2v2';
       const isContinuous = !isPractice && matchState.rallyRule === 'continuous';
       if (isPractice) {
         setText(hudScoreLeft, `R${matchState.rallyCount}`);
@@ -667,7 +696,7 @@ export function createUiController(initialSettings, handlers) {
         const diffLabel = matchState.difficulty === 'easy' ? 'Dễ' : matchState.difficulty === 'hard' ? 'Khó' : 'Vừa';
         const modeLabel = matchState.mode === 'ai'
           ? `1P vs AI (${diffLabel})`
-          : (matchState.mode === 'p2p' ? 'Online P2P' : '2P Cùng Máy');
+          : (is2v2 ? `Online 2vs2 (${diffLabel})` : 'Online 1v1');
         setText(hudModeBadge, isContinuous ? `${modeLabel} • Liên tục` : `${modeLabel} • ${matchState.winScore} điểm`);
       }
 
@@ -678,33 +707,39 @@ export function createUiController(initialSettings, handlers) {
       const ss = String(displaySec % 60).padStart(2, '0');
       setText(hudTimer, `⏱ ${mm}:${ss}`);
 
-      // Combo Energy Bars
-      const eLeft = matchState.comboEnergy.left;
-      const eRight = matchState.comboEnergy.right;
-      const chLeft = matchState.comboCharged.left > 0;
-      const chRight = matchState.comboCharged.right > 0;
+      // Individual SPIKE Energy Bars
+      const cLeft2 = getCharacterById(matchState.left2CharId || 'robo_blue');
+      const rightBarChar = is2v2 ? cLeft2 : cRight;
+      const rightBarKey = is2v2 ? 'left2' : 'right';
 
-      setText(hudP1Name, `${cLeft.badge} ${cLeft.name}`);
-      setText(hudP2Name, `${cRight.badge} ${cRight.name}`);
+      const eLeft = matchState.comboEnergy.left || 0;
+      const eRightBar = matchState.comboEnergy[rightBarKey] || 0;
+      const chLeft = (matchState.comboCharged.left || 0) > 0;
+      const chRightBar = (matchState.comboCharged[rightBarKey] || 0) > 0;
+
+      setText(hudP1Name, is2v2 ? `P1 ${cLeft.badge} ${cLeft.name}` : `${cLeft.badge} ${cLeft.name}`);
+      setText(hudP2Name, is2v2 ? `P2 ${rightBarChar.badge} ${rightBarChar.name}` : `${rightBarChar.badge} ${rightBarChar.name}`);
       setText(hudP1Energy, chLeft ? 'ĐANG BẬT!' : `${eLeft}/${COMBO_MAX_ENERGY}`);
-      setText(hudP2Energy, chRight ? 'ĐANG BẬT!' : `${eRight}/${COMBO_MAX_ENERGY}`);
+      setText(hudP2Energy, chRightBar ? 'ĐANG BẬT!' : `${eRightBar}/${COMBO_MAX_ENERGY}`);
       const wLeft = `${(eLeft / COMBO_MAX_ENERGY) * 100}%`;
-      const wRight = `${(eRight / COMBO_MAX_ENERGY) * 100}%`;
+      const wRight = `${(eRightBar / COMBO_MAX_ENERGY) * 100}%`;
       if (hudP1Fill.style.width !== wLeft) hudP1Fill.style.width = wLeft;
       if (hudP2Fill.style.width !== wRight) hudP2Fill.style.width = wRight;
       comboBarLeft.classList.toggle('ready', eLeft >= COMBO_MAX_ENERGY || chLeft);
-      comboBarRight.classList.toggle('ready', eRight >= COMBO_MAX_ENERGY || chRight);
+      comboBarRight.classList.toggle('ready', eRightBar >= COMBO_MAX_ENERGY || chRightBar);
 
-      // Unlock touch Combo button ONLY when P1 energy reaches 10
-      const p1ComboAvailable = eLeft >= COMBO_MAX_ENERGY;
-      btnTouchCombo.disabled = !p1ComboAvailable;
-      btnTouchCombo.classList.toggle('locked', !p1ComboAvailable);
+      // Unlock touch SPIKE button ONLY when the local player's own energy reaches 10
+      const localEnergyKey = (p2pRole === 'guest') ? (is2v2 ? 'left2' : 'right') : 'left';
+      const localComboAvailable = (matchState.comboEnergy[localEnergyKey] || 0) >= COMBO_MAX_ENERGY;
+      btnTouchCombo.disabled = !localComboAvailable;
+      btnTouchCombo.classList.toggle('locked', !localComboAvailable);
 
       // AFK warning banner
       const afkLeft = matchState.afk.left;
+      const afkLeft2 = matchState.afk.left2 || { warned: false, timer: 0 };
       const afkRight = matchState.afk.right;
-      if (!isPractice && matchState.phase === 'playing' && (afkLeft.warned || afkRight.warned)) {
-        const activeSide = afkLeft.warned ? afkLeft : afkRight;
+      if (!isPractice && matchState.phase === 'playing' && (afkLeft.warned || afkLeft2.warned || afkRight.warned)) {
+        const activeSide = afkLeft.warned ? afkLeft : (afkLeft2.warned ? afkLeft2 : afkRight);
         const who = afkLeft.warned ? 'Người 1' : 'Người 2';
         const secs = Math.max(1, Math.ceil(AFK_FORFEIT_SECONDS - activeSide.timer));
         setText(afkBanner, `⚠️ ${who} không thao tác! Thua sau ${secs}s`);
@@ -762,8 +797,8 @@ export function createUiController(initialSettings, handlers) {
         const winText = matchState.winner === 'draw'
           ? 'TRẬN ĐẤU HÒA!'
           : matchState.winner === 'left'
-            ? `🏆 ${cLeft.badge} ${cLeft.name} CHIẾN THẮNG!`
-            : (matchState.mode === 'ai' ? `🤖 ${cRight.name} (AI) CHIẾN THẮNG!` : `🏆 ${cRight.badge} ${cRight.name} CHIẾN THẮNG!`);
+            ? (is2v2 ? `🏆 ĐỘI BẠN (2vs2) CHIẾN THẮNG!` : `🏆 ${cLeft.badge} ${cLeft.name} CHIẾN THẮNG!`)
+            : (is2v2 ? `🤖 ĐỘI MÁY AI (2vs2) CHIẾN THẮNG!` : (matchState.mode === 'ai' ? `🤖 ${cRight.name} (AI) CHIẾN THẮNG!` : `🏆 ${cRight.badge} ${cRight.name} CHIẾN THẮNG!`));
         setText(overTitle, winText);
         setText(overReason, matchState.winReason === 'afk'
           ? 'Thắng do đối thủ không thao tác trong 10 giây (AFK)'

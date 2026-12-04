@@ -14,7 +14,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   difficulty: DEFAULT_AI_DIFFICULTY,
   winScore: DEFAULT_WIN_SCORE,
   leftCharId: 'sparky',
+  left2CharId: 'robo_blue',
   rightCharId: 'blaze',
+  right2CharId: 'snow_bear',
   arenaId: 'random',
   ballId: 'cartoon',
   bgmEnabled: true,
@@ -40,7 +42,7 @@ function validId(list, id, fallback) {
 
 export function sanitizeSettings(raw) {
   const src = (raw && typeof raw === 'object') ? raw : {};
-  const mode = ['practice', 'ai', 'pvp', 'p2p'].includes(src.mode) ? src.mode : DEFAULT_SETTINGS.mode;
+  const mode = ['practice', 'ai', 'p2p', 'p2p2v2'].includes(src.mode) ? src.mode : DEFAULT_SETTINGS.mode;
   const difficulty = AI_DIFFICULTIES.includes(src.difficulty) ? src.difficulty : DEFAULT_SETTINGS.difficulty;
   const winScore = WIN_SCORE_OPTIONS.includes(Number(src.winScore)) ? Number(src.winScore) : DEFAULT_SETTINGS.winScore;
   const rallyRule = src.rallyRule === 'continuous' ? 'continuous' : 'classic';
@@ -51,7 +53,9 @@ export function sanitizeSettings(raw) {
     winScore,
     rallyRule,
     leftCharId: validId(CHARACTERS, src.leftCharId, DEFAULT_SETTINGS.leftCharId),
+    left2CharId: validId(CHARACTERS, src.left2CharId, DEFAULT_SETTINGS.left2CharId),
     rightCharId: validId(CHARACTERS, src.rightCharId, DEFAULT_SETTINGS.rightCharId),
+    right2CharId: validId(CHARACTERS, src.right2CharId, DEFAULT_SETTINGS.right2CharId),
     arenaId: src.arenaId === 'random' ? 'random' : validId(ARENAS, src.arenaId, DEFAULT_SETTINGS.arenaId),
     ballId: validId(BALLS, src.ballId, DEFAULT_SETTINGS.ballId),
     bgmEnabled: typeof src.bgmEnabled === 'boolean' ? src.bgmEnabled : DEFAULT_SETTINGS.bgmEnabled,

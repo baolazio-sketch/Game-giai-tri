@@ -46,25 +46,25 @@ export function applyComboShot(player, ball, comboDef) {
     curveAmp: comboDef.curveAmp || 0,
     extraGrav: comboDef.extraGrav || 0,
     age: 0,
-    ownerSide: player.id
+    ownerSide: (player.id === 'right' || player.id === 'right2') ? 'right' : 'left',
+    ownerPlayerId: player.id
   };
 }
 
 export function createComboManager() {
-  const energy = { left: 0, right: 0 };
-  const chargedTimer = { left: 0, right: 0 };
-  const lastTouchTime = { left: -99, right: -99 };
+  const energy = { left: 0, left2: 0, right: 0, right2: 0 };
+  const chargedTimer = { left: 0, left2: 0, right: 0, right2: 0 };
+  const lastTouchTime = { left: -99, left2: -99, right: -99, right2: -99 };
 
   return {
     energy,
     chargedTimer,
     reset() {
-      energy.left = 0;
-      energy.right = 0;
-      chargedTimer.left = 0;
-      chargedTimer.right = 0;
-      lastTouchTime.left = -99;
-      lastTouchTime.right = -99;
+      for (const k of ['left', 'left2', 'right', 'right2']) {
+        energy[k] = 0;
+        chargedTimer[k] = 0;
+        lastTouchTime[k] = -99;
+      }
     },
     canActivate(side) {
       return energy[side] >= COMBO_MAX_ENERGY && chargedTimer[side] <= 0;
@@ -104,8 +104,9 @@ export function createComboManager() {
       energy[side] = COMBO_MAX_ENERGY;
     },
     step(dt) {
-      if (chargedTimer.left > 0) chargedTimer.left = Math.max(0, chargedTimer.left - dt);
-      if (chargedTimer.right > 0) chargedTimer.right = Math.max(0, chargedTimer.right - dt);
+      for (const k of ['left', 'left2', 'right', 'right2']) {
+        if (chargedTimer[k] > 0) chargedTimer[k] = Math.max(0, chargedTimer[k] - dt);
+      }
     }
   };
 }

@@ -145,3 +145,104 @@ export function createAiController(initialDifficulty = DEFAULT_AI_DIFFICULTY) {
     }
   };
 }
+
+export function createAiPairController(initialDifficulty = DEFAULT_AI_DIFFICULTY) {
+  let difficulty = AI_PROFILES[initialDifficulty] ? initialDifficulty : DEFAULT_AI_DIFFICULTY;
+  let decisionTimer = 0;
+  let cachedOffset = 0;
+  let cachedPredX = 4.5;
+  let seed = 7919;
+
+  function nextRand() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+
+  function buildBotInput(p, targetX, b, prof, canCombo) {
+    const input = { left: false, right: false, up: false, down: false, action: false, combo: false };
+    if (p.x < targetX - 0.22) input.right = true;
+    else if (p.x > targetX + 0.22) input.left = true;
+
+    const dist = Math.hypot(b.x - p.x, b.y - p.y);
+    const ballOnRight = b.x > 0;
+
+    if (ballOnRight && b.y > 2.0 && b.y < 5.6 && dist < PLAYER_R + BALL_R + 1.45 && p.onGround) {
+      if (nextRand() < prof.jumpProb) input.up = true;
+    }
+
+    if (ballOnRight && dist < PLAYER_R + BALL_R + 0.45 && p.y > PLAYER_R + 0.42 && b.y > 1.8) {
+      if (canCombo && nextRand() < prof.comboProb) input.combo = true;
+      if (nextRand() < prof.strikeProb) {
+        input.action = true;
+        input.left = true;
+        if (difficulty === 'hard' && b.y > p.y + 0.25) input.down = true;
+      }
+    }
+
+    if (
+      prof.diveAllowed &&
+      ballOnRight &&
+      p.onGround &&
+      p.diveCooldown <= 0 &&
+      b.y < 2.25 &&
+      b.vy < -1.5 &&
+      Math.abs(b.x - p.x) > 1.25 &&
+      Math.abs(b.x - p.x) < 2.85 &&
+      nextRand() < prof.diveProb * 0.75
+    ) {
+      input.action = true;
+      if (b.x < p.x) input.left = true;
+      else input.right = true;
+    }
+
+    return input;
+  }
+
+  return {
+    setDifficulty(nextDiff) {
+      difficulty = AI_PROFILES[nextDiff] ? nextDiff : DEFAULT_AI_DIFFICULTY;
+    },
+    reset() {
+      decisionTimer = 0;
+      cachedOffset = 0;
+      cachedPredX = 4.5;
+    },
+    stepPair(phys, dt, { canCombo1 = false, canCombo2 = false } = {}) {
+      const prof = AI_PROFILES[difficulty];
+      const b = phys.ball;
+      const pBack = phys.p2;
+      const pFront = phys.p2b;
+      const minX = NET_HALF_W + PLAYER_R + 0.14;
+      const maxX = COURT_HALF_W - PLAYER_R - 0.1;
+      const clampX = (x) => Math.max(minX, Math.min(maxX, x));
+
+      decisionTimer -= dt;
+      if (decisionTimer <= 0) {
+        decisionTimer = prof.decisionInterval;
+        cachedOffset = (nextRand() * 2 - 1) * prof.posError;
+        cachedPredX = clampX(predictBallX(b, prof.horizonCap) + cachedOffset);
+      }
+
+      const ballComing = b.x > -0.6 || b.vx > 0.5;
+      let targetBack = 6.0;
+      let targetFront = 2.5;
+
+      if (ballComing) {
+        const dBack = Math.abs(pBack.x - cachedPredX);
+        const dFront = Math.abs(pFront.x - cachedPredX);
+        if (dFront <= dBack + 0.4 && cachedPredX < 5.2) {
+          targetFront = cachedPredX;
+          targetBack = clampX(Math.max(5.5, cachedPredX + 2.8));
+        } else {
+          targetBack = cachedPredX;
+          targetFront = clampX(Math.min(3.4, cachedPredX - 2.6));
+        }
+      }
+
+      return {
+        p2: buildBotInput(pBack, targetBack, b, prof, canCombo1),
+        p2b: buildBotInput(pFront, targetFront, b, prof, canCombo2)
+      };
+    }
+  };
+}

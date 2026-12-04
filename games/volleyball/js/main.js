@@ -58,13 +58,15 @@ let netSendAcc = 0;
 let pendingNetEvents = [];
 
 function buildSnapshot(s) {
-  return {
+  const snap = {
     mode: s.mode,
     winScore: s.winScore,
     rallyRule: s.rallyRule,
     continuousDuration: s.continuousDuration,
     leftCharId: s.leftCharId,
+    left2CharId: s.left2CharId,
     rightCharId: s.rightCharId,
+    right2CharId: s.right2CharId,
     arenaId: s.arenaId,
     ballId: s.ballId,
     phase: s.phase,
@@ -77,10 +79,21 @@ function buildSnapshot(s) {
     serveSide: s.serveSide,
     winner: s.winner,
     winReason: s.winReason,
-    comboEnergy: { left: s.comboEnergy.left, right: s.comboEnergy.right },
-    comboCharged: { left: s.comboCharged.left, right: s.comboCharged.right },
+    comboEnergy: {
+      left: s.comboEnergy.left,
+      left2: s.comboEnergy.left2 || 0,
+      right: s.comboEnergy.right,
+      right2: s.comboEnergy.right2 || 0
+    },
+    comboCharged: {
+      left: s.comboCharged.left,
+      left2: s.comboCharged.left2 || 0,
+      right: s.comboCharged.right,
+      right2: s.comboCharged.right2 || 0
+    },
     afk: {
       left: { timer: s.afk.left.timer, warned: s.afk.left.warned },
+      left2: s.afk.left2 ? { timer: s.afk.left2.timer, warned: s.afk.left2.warned } : { timer: 0, warned: false },
       right: { timer: s.afk.right.timer, warned: s.afk.right.warned }
     },
     phys: {
@@ -89,6 +102,11 @@ function buildSnapshot(s) {
       ball: { x: s.phys.ball.x, y: s.phys.ball.y, vx: s.phys.ball.vx, vy: s.phys.ball.vy, rot: s.phys.ball.rot, isStrike: s.phys.ball.isStrike, comboFx: s.phys.ball.comboFx }
     }
   };
+  if (s.mode === 'p2p2v2' && s.phys.p1b && s.phys.p2b) {
+    snap.phys.p1b = { x: s.phys.p1b.x, y: s.phys.p1b.y, vx: s.phys.p1b.vx, vy: s.phys.p1b.vy, onGround: s.phys.p1b.onGround, diveTimer: s.phys.p1b.diveTimer, diveDir: s.phys.p1b.diveDir };
+    snap.phys.p2b = { x: s.phys.p2b.x, y: s.phys.p2b.y, vx: s.phys.p2b.vx, vy: s.phys.p2b.vy, onGround: s.phys.p2b.onGround, diveTimer: s.phys.p2b.diveTimer, diveDir: s.phys.p2b.diveDir };
+  }
+  return snap;
 }
 
 function applyRemoteSnapshot(snap, events) {
@@ -98,7 +116,9 @@ function applyRemoteSnapshot(snap, events) {
   if (snap.rallyRule) s.rallyRule = snap.rallyRule;
   if (typeof snap.continuousDuration === 'number') s.continuousDuration = snap.continuousDuration;
   s.leftCharId = snap.leftCharId;
+  if (snap.left2CharId) s.left2CharId = snap.left2CharId;
   s.rightCharId = snap.rightCharId;
+  if (snap.right2CharId) s.right2CharId = snap.right2CharId;
   s.arenaId = snap.arenaId;
   s.ballId = snap.ballId;
   s.phase = snap.phase;
@@ -113,16 +133,26 @@ function applyRemoteSnapshot(snap, events) {
   s.winner = snap.winner;
   s.winReason = snap.winReason;
   s.comboEnergy.left = snap.comboEnergy.left;
+  s.comboEnergy.left2 = snap.comboEnergy.left2 || 0;
   s.comboEnergy.right = snap.comboEnergy.right;
+  s.comboEnergy.right2 = snap.comboEnergy.right2 || 0;
   s.comboCharged.left = snap.comboCharged.left;
+  s.comboCharged.left2 = snap.comboCharged.left2 || 0;
   s.comboCharged.right = snap.comboCharged.right;
+  s.comboCharged.right2 = snap.comboCharged.right2 || 0;
   s.afk.left.timer = snap.afk.left.timer;
   s.afk.left.warned = snap.afk.left.warned;
+  if (snap.afk.left2 && s.afk.left2) {
+    s.afk.left2.timer = snap.afk.left2.timer;
+    s.afk.left2.warned = snap.afk.left2.warned;
+  }
   s.afk.right.timer = snap.afk.right.timer;
   s.afk.right.warned = snap.afk.right.warned;
 
   Object.assign(s.phys.p1, snap.phys.p1);
   Object.assign(s.phys.p2, snap.phys.p2);
+  if (snap.phys.p1b && s.phys.p1b) Object.assign(s.phys.p1b, snap.phys.p1b);
+  if (snap.phys.p2b && s.phys.p2b) Object.assign(s.phys.p2b, snap.phys.p2b);
   Object.assign(s.phys.ball, snap.phys.ball);
 
   if (events && events.length > 0) {
@@ -140,8 +170,10 @@ const online = createOnlineManager({
     if (ui) ui.setP2pStatus(text, meta);
   },
   onGuestLoadout(charId) {
-    match.setLoadout({ rightCharId: charId });
-    if (ui) ui.syncGuestLoadout({ rightCharId: charId });
+    const is2v2 = ui && ui.getCurrentSettings().mode === 'p2p2v2';
+    const patch = is2v2 ? { left2CharId: charId } : { rightCharId: charId };
+    match.setLoadout(patch);
+    if (ui) ui.syncGuestLoadout(patch);
   },
   onGuestInput(inp) {
     if (inp && typeof inp === 'object') {
@@ -157,7 +189,7 @@ const online = createOnlineManager({
   onMatchStart(loadout) {
     audio.unlock();
     sceneRenderer.clearVfx();
-    match.startMatch({ ...loadout, mode: 'p2p' });
+    match.startMatch({ ...loadout, mode: loadout?.mode === 'p2p2v2' ? 'p2p2v2' : 'p2p' });
     audio.setTheme(getArenaById(loadout.arenaId).bgmTheme);
     syncPauseAndInputLock();
     ui.updateFromMatch(match.state);
@@ -167,7 +199,7 @@ const online = createOnlineManager({
     applyRemoteSnapshot(snap, events);
   },
   onDisconnect() {
-    if (match.state.mode === 'p2p' && match.state.phase !== 'menu') {
+    if ((match.state.mode === 'p2p' || match.state.mode === 'p2p2v2') && match.state.phase !== 'menu') {
       sceneRenderer.clearVfx();
       match.returnToMenu();
       audio.setTheme('menu');
@@ -203,7 +235,9 @@ ui = createUiController(initialSettings, {
       winScore: cfg.winScore,
       rallyRule: cfg.rallyRule,
       leftCharId: cfg.leftCharId,
+      left2CharId: cfg.left2CharId,
       rightCharId: cfg.rightCharId,
+      right2CharId: cfg.right2CharId,
       arenaId: cfg.arenaId,
       ballId: cfg.ballId
     });
@@ -217,12 +251,16 @@ ui = createUiController(initialSettings, {
     ui.updateFromMatch(match.state);
     syncFocusForState();
 
-    if (cfg.mode === 'p2p' && online.getState().role === 'host') {
+    if ((cfg.mode === 'p2p' || cfg.mode === 'p2p2v2') && online.getState().role === 'host') {
       online.sendMatchStart({
+        mode: cfg.mode,
+        difficulty: cfg.difficulty,
         winScore: cfg.winScore,
         rallyRule: cfg.rallyRule,
         leftCharId: cfg.leftCharId,
+        left2CharId: cfg.left2CharId,
         rightCharId: cfg.rightCharId,
+        right2CharId: cfg.right2CharId,
         arenaId: concreteArenaId,
         ballId: cfg.ballId
       });
@@ -233,7 +271,9 @@ ui = createUiController(initialSettings, {
       difficulty: cfg.difficulty,
       rallyRule: cfg.rallyRule,
       leftCharId: cfg.leftCharId,
+      left2CharId: cfg.left2CharId,
       rightCharId: cfg.rightCharId,
+      right2CharId: cfg.right2CharId,
       arenaId: cfg.arenaId,
       ballId: cfg.ballId
     });
@@ -241,12 +281,17 @@ ui = createUiController(initialSettings, {
     match.setLoadout({ ...cfg, arenaId: concreteArenaId });
     const net = online.getState();
     if (net.connected && net.role === 'guest') {
-      online.sendGuestChar(cfg.rightCharId);
+      online.sendGuestChar(cfg.mode === 'p2p2v2' ? cfg.left2CharId : cfg.rightCharId);
     } else if (net.connected && net.role === 'host') {
       online.sendHostLoadout({
+        mode: cfg.mode,
+        difficulty: cfg.difficulty,
         winScore: cfg.winScore,
         rallyRule: cfg.rallyRule,
         leftCharId: cfg.leftCharId,
+        left2CharId: cfg.left2CharId,
+        rightCharId: cfg.rightCharId,
+        right2CharId: cfg.right2CharId,
         arenaId: concreteArenaId,
         ballId: cfg.ballId
       });
@@ -254,10 +299,14 @@ ui = createUiController(initialSettings, {
   },
   onP2pCreate(cfg) {
     online.createRoom({
+      mode: cfg.mode === 'p2p2v2' ? 'p2p2v2' : 'p2p',
+      difficulty: cfg.difficulty,
       winScore: cfg.winScore,
       rallyRule: cfg.rallyRule,
       leftCharId: cfg.leftCharId,
+      left2CharId: cfg.left2CharId,
       rightCharId: cfg.rightCharId,
+      right2CharId: cfg.right2CharId,
       arenaId: resolveConcreteArenaId(cfg.arenaId),
       ballId: cfg.ballId
     });
@@ -280,8 +329,8 @@ ui = createUiController(initialSettings, {
       });
     }
   },
-  onP2pJoin(code, guestCharId) {
-    online.joinRoom(code, guestCharId);
+  onP2pJoin(code, guestCharId, mode) {
+    online.joinRoom(code, guestCharId, mode);
   },
   onSettingsChange(cfg) {
     const saved = saveSettings(cfg);
@@ -307,7 +356,7 @@ ui = createUiController(initialSettings, {
     syncFocusForState();
   },
   onRestart() {
-    if (match.state.mode === 'p2p' && online.getState().role === 'guest') return;
+    if ((match.state.mode === 'p2p' || match.state.mode === 'p2p2v2') && online.getState().role === 'guest') return;
     audio.unlock();
     ui.closeSettings();
     sceneRenderer.clearVfx();
@@ -320,12 +369,16 @@ ui = createUiController(initialSettings, {
     syncPauseAndInputLock();
     ui.updateFromMatch(match.state);
     syncFocusForState();
-    if (match.state.mode === 'p2p' && online.getState().role === 'host') {
+    if ((match.state.mode === 'p2p' || match.state.mode === 'p2p2v2') && online.getState().role === 'host') {
       online.sendMatchStart({
+        mode: match.state.mode,
+        difficulty: match.state.difficulty,
         winScore: match.state.winScore,
         rallyRule: match.state.rallyRule,
         leftCharId: match.state.leftCharId,
+        left2CharId: match.state.left2CharId,
         rightCharId: match.state.rightCharId,
+        right2CharId: match.state.right2CharId,
         arenaId: match.state.arenaId,
         ballId: match.state.ballId
       });
@@ -356,10 +409,12 @@ ui = createUiController(initialSettings, {
   }
 });
 
-// Auto-open Online P2P mode if invited via ?room=CODE
-const invitedRoom = new URLSearchParams(window.location.search).get('room');
+// Auto-open Online mode if invited via ?room=CODE (&mode=p2p2v2)
+const urlParams = new URLSearchParams(window.location.search);
+const invitedRoom = urlParams.get('room');
+const invitedMode = urlParams.get('mode') === 'p2p2v2' ? 'p2p2v2' : 'p2p';
 if (invitedRoom) {
-  ui.selectMode('p2p');
+  ui.selectMode(invitedMode);
   ui.setP2pRoomCode(invitedRoom.toUpperCase());
   ui.setP2pStatus(`🔗 Đã nhận mã phòng ${invitedRoom.toUpperCase()}. Bấm "Vào phòng" để kết nối!`);
 }
@@ -371,9 +426,10 @@ loop = createGameLoop({
   maxFrameDt: MAX_FRAME_DT,
   onFixedStep(dt) {
     const net = online.getState();
+    const isOnlineMatch = match.state.mode === 'p2p' || match.state.mode === 'p2p2v2';
 
     // P2P Guest sends local inputs & waits for authoritative Host snapshots
-    if (match.state.mode === 'p2p' && net.role === 'guest') {
+    if (isOnlineMatch && net.role === 'guest') {
       netSendAcc += dt;
       if (netSendAcc >= 1 / 45) {
         netSendAcc = 0;
@@ -385,13 +441,14 @@ loop = createGameLoop({
 
     const { p1, p2 } = input.readInputs(match.state.mode);
     const effectiveP2 = (match.state.mode === 'p2p') ? guestLatestInput : p2;
-    const { events } = match.step(dt, p1, effectiveP2);
+    const effectiveP1b = (match.state.mode === 'p2p2v2') ? guestLatestInput : undefined;
+    const { events } = match.step(dt, p1, effectiveP2, effectiveP1b);
     hudSyncAcc += dt;
 
     if (events.length > 0) {
       sceneRenderer.handleEvents(events);
       audio.handleEvents(events);
-      if (match.state.mode === 'p2p' && net.role === 'host') {
+      if (isOnlineMatch && net.role === 'host') {
         pendingNetEvents.push(...events);
       }
       if (match.state.phase === 'match_over') {
@@ -404,7 +461,7 @@ loop = createGameLoop({
       ui.updateFromMatch(match.state);
     }
 
-    if (match.state.mode === 'p2p' && net.role === 'host') {
+    if (isOnlineMatch && net.role === 'host') {
       netSendAcc += dt;
       if (netSendAcc >= 1 / 36 || pendingNetEvents.length > 0) {
         netSendAcc = 0;

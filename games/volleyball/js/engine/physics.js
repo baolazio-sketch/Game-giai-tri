@@ -43,11 +43,11 @@ import {
 } from '../config.js';
 import { applyComboShot } from './combo.js';
 
-function createPlayerState(id, side) {
+function createPlayerState(id, side, spawnX = side * PLAYER_SPAWN_X) {
   return {
     id,
     side, // -1 left, +1 right
-    x: side * PLAYER_SPAWN_X,
+    x: spawnX,
     y: GROUND_Y + PLAYER_R,
     vx: 0,
     vy: 0,
@@ -67,7 +67,9 @@ function createPlayerState(id, side) {
 export function createPhysicsState() {
   return {
     p1: createPlayerState('left', -1),
+    p1b: createPlayerState('left2', -1, -2.5),
     p2: createPlayerState('right', 1),
+    p2b: createPlayerState('right2', 1, 2.5),
     ball: {
       x: -SERVE_X,
       y: SERVE_Y,
@@ -88,10 +90,12 @@ export function createPhysicsState() {
   };
 }
 
-export function resetEntitiesForServe(phys, serveSide = 'left') {
+export function resetEntitiesForServe(phys, serveSide = 'left', { is2v2 = false } = {}) {
   const dir = serveSide === 'right' ? 1 : -1;
-  phys.p1 = createPlayerState('left', -1);
-  phys.p2 = createPlayerState('right', 1);
+  phys.p1 = createPlayerState('left', -1, is2v2 ? -6.0 : -PLAYER_SPAWN_X);
+  phys.p1b = createPlayerState('left2', -1, -2.5);
+  phys.p2 = createPlayerState('right', 1, is2v2 ? 6.0 : PLAYER_SPAWN_X);
+  phys.p2b = createPlayerState('right2', 1, 2.5);
   phys.ball.x = dir * SERVE_X;
   phys.ball.y = SERVE_Y;
   phys.ball.vx = 0;
@@ -528,6 +532,10 @@ function resolvePlayerBallCollisions(phys, p1Input, p2Input, options, events) {
     { p: phys.p1, inp: p1Input },
     { p: phys.p2, inp: p2Input }
   ];
+  if (options.is2v2) {
+    players.push({ p: phys.p1b, inp: options.p1bInput });
+    players.push({ p: phys.p2b, inp: options.p2bInput });
+  }
 
   players.sort((a, c) => {
     const da = Math.hypot(b.x - a.p.x, b.y - a.p.y);
@@ -596,10 +604,13 @@ export function stepPhysics(phys, rawP1Input, rawP2Input, dt, options = {}) {
   const allowScoring = options.allowScoring !== false;
   const freezeBall = Boolean(options.freezeBall);
   const continuous = Boolean(options.continuous);
-  const stepOptions = { mode, allowScoring, continuous, consumeCombo: options.consumeCombo };
+  const is2v2 = Boolean(options.is2v2);
 
   const p1Input = normalizeInput(rawP1Input);
   const p2Input = normalizeInput(rawP2Input);
+  const p1bInput = is2v2 ? normalizeInput(options.p1bInput) : null;
+  const p2bInput = is2v2 ? normalizeInput(options.p2bInput) : null;
+  const stepOptions = { mode, allowScoring, continuous, is2v2, p1bInput, p2bInput, consumeCombo: options.consumeCombo };
   const events = [];
 
   if (phys.netEventCooldown > 0) phys.netEventCooldown = Math.max(0, phys.netEventCooldown - dt);
@@ -608,6 +619,10 @@ export function stepPhysics(phys, rawP1Input, rawP2Input, dt, options = {}) {
 
   updatePlayer(phys.p1, p1Input, dt, events);
   updatePlayer(phys.p2, p2Input, dt, events);
+  if (is2v2) {
+    updatePlayer(phys.p1b, p1bInput, dt, events);
+    updatePlayer(phys.p2b, p2bInput, dt, events);
+  }
 
   if (freezeBall) {
     return events;

@@ -8,6 +8,15 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Sửa lỗi WebRTC, Chế độ Online 2vs2 & Đổi nút SPIKE (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check` toàn bộ JS, `test_2v2.mjs`):** **PASS 100%** — kiểm chứng 4 nhân vật 2vs2 (`p1`, `p1b`, `p2`, `p2b`) trên sân giữ nguyên `8.4`, chạm bóng tự do, thanh `SPIKE` tích riêng từng người chơi (`left` vs `left2`), và AI cặp phối hợp chạy ổn định.
+- **Trình duyệt thật (`1280×800` & Portrait `390×844`, `0` console error / pageerror):**
+  - **Chế độ mới & Đổi tên `SPIKE` (`1280×800`)**: Đã bỏ nút `2P Cùng Máy`, hiển thị đủ 4 chế độ (`Luyện tập`, `1P vs Máy`, `Online 1v1`, `Online 2vs2`); chọn `Online 2vs2` giữ sáng phần Độ khó AI, mở bảng P2P, hiện `P1 (Chủ phòng)` & `P2 (Đồng đội)`; bấm `✨ Tạo phòng mới` tạo thành công mã phòng 2vs2 (`Q7TWZT`) và bật `Copy Link mời` (**PASS**).
+  - **Link mời 2vs2 (`?room=TEST99&mode=p2p2v2`)**: Tự động chọn `Online 2vs2`, điền sẵn mã `TEST99` và mở bảng kết nối (**PASS**).
+  - **Nút cảm ứng `SPIKE` (`390×844`)**: Nạp `+10 SPIKE` mở khóa nút `🔥 SPIKE` sáng vàng và hiện thẻ `⚡ SPIKE SẴN SÀNG! (Q)` trên HUD (**PASS**).
+
+---
+
 ## Báo cáo Kiểm thử Joykey, Menu Tươi sáng, Camera Landscape Căn giữa & Hiệu ứng K.O. (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check` toàn bộ JS, `joykey_test.mjs`):** **PASS 100%** — kiểm chứng chạm trái/phải Joykey ăn ngay, kéo kẹp biên `37px` quanh vòng tròn, và nhả tay (`touchend` iOS / `blur`) hồi tâm sạch sẽ.
 - **Trình duyệt thật (`1280×800`, Portrait `390×844`, Landscape `956×440`, `0` console error / pageerror):**

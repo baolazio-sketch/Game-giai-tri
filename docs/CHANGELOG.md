@@ -4,6 +4,16 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [WebRTC TURN Fix, Online 2vs2 Mode & SPIKE Rename] — 2026-12-04
+### Thay đổi
+- **Khắc phục lỗi vào phòng WebRTC (`js/engine/online.js`)**: Bổ sung máy chủ **TURN Relay miễn phí** (`openrelay.metered.ca` UDP 80 / TCP 80 / TLS 443) vào `iceServers` giúp vượt qua mạng 4G/5G và Symmetric NAT; thêm **Screen WakeLock** + tự `reconnect()` khi quay lại tab cho chủ phòng, chuyển kênh dữ liệu `reliable: true`, và tự thử kết nối lại tối đa **3 lần** với thông báo lỗi tách bạch rõ ràng.
+- **Thay `2P Cùng Máy` bằng `Online 2vs2` (`index.html`, `js/engine/storage.js`, `js/engine/physics.js`, `js/engine/ai.js`, `js/engine/match.js`, `js/render/renderer.js`, `js/render/ui.js`, `js/main.js`)**:
+  - Gỡ nút `2P Cùng Máy` (`pvp`), thay bằng **🤝 Online 2vs2** (`p2p2v2`: Chủ phòng P1 + Bạn bè P2 cùng phe Trái đấu với 2 Máy AI phe Phải) và hỗ trợ link mời `?room=CODE&mode=p2p2v2`.
+  - Giữ nguyên kích thước sân cũ (`COURT_HALF_W = 8.4`), luật chạm bóng tự do, 2 nhân vật cùng phe tách lớp `z` đi qua nhau mượt mà, AI cặp phối hợp bọc lót (`createAiPairController`), và **thanh SPIKE riêng cho từng người chơi**.
+- **Đổi tên nút Combo thành `SPIKE` (`index.html`, `js/render/ui.js`)**: Đổi toàn bộ nút cảm ứng (`🔥 SPIKE`), thẻ HUD (`⚡ SPIKE SẴN SÀNG!`), nút nạp luyện tập (`+10 SPIKE`), hướng dẫn nhanh và chú thích bàn phím.
+
+---
+
 ## [Visible Joykey, Sunny Menu, Centered Safe-Frame Landscape & K.O. Finish] — 2026-12-04
 ### Thay đổi
 - **Hiển thị Joykey cố định trực quan (`index.html`, `css/style.css`, `js/engine/input.js`)**: Gắn cụm Joykey `#touch-joy-base` (`◀`/`▶` + cần gạt `#touch-move-knob`) hiển thị liên tục ở góc dưới bên trái (lật sang phải khi bật thuận tay trái). Chạm nửa trái/phải vòng Joykey di chuyển ngay lập tức không cần kéo trước, kéo mượt có giới hạn biên, và nhả tay/iOS `touchend`/`blur` đặt cần về chính giữa sạch sẽ không kẹt nút.

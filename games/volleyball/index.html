@@ -19,7 +19,7 @@
       <button class="pill-btn" id="btn-pause" type="button" aria-label="Tạm dừng" title="Tạm dừng"><span class="btn-icon">⏸</span><span class="btn-label">Tạm dừng</span></button>
       <button class="pill-btn" id="btn-restart" type="button" aria-label="Chơi lại" title="Chơi lại"><span class="btn-icon">🔄</span><span class="btn-label">Chơi lại</span></button>
       <button class="pill-btn" id="btn-reset-ball" type="button" aria-label="Thả bóng" title="Thả bóng"><span class="btn-icon">🏐</span><span class="btn-label">Thả bóng</span></button>
-      <button class="pill-btn" id="btn-practice-combo" type="button" aria-label="Nạp 10 Combo" title="Nạp 10 Combo"><span class="btn-icon">⚡</span><span class="btn-label">+10 Combo</span></button>
+      <button class="pill-btn" id="btn-practice-combo" type="button" aria-label="Nạp 10 SPIKE" title="Nạp 10 SPIKE"><span class="btn-icon">⚡</span><span class="btn-label">+10 SPIKE</span></button>
     </div>
     <div class="top-group">
       <button class="pill-btn" id="btn-touch-toggle" type="button" aria-label="Nút cảm ứng" title="Nút cảm ứng"><span class="btn-icon">🎮</span><span class="btn-label">Nút cảm ứng</span></button>
@@ -34,7 +34,7 @@
         <span id="hud-p1-energy">0/10</span>
       </div>
       <div class="combo-track"><div id="hud-p1-fill" class="combo-fill"></div></div>
-      <div id="hud-p1-ready" class="combo-ready-tag">⚡ COMBO SẴN SÀNG! (Q)</div>
+      <div id="hud-p1-ready" class="combo-ready-tag">⚡ SPIKE SẴN SÀNG! (Q)</div>
     </div>
 
     <div id="score-group">
@@ -56,7 +56,7 @@
         <span id="hud-p2-energy">0/10</span>
       </div>
       <div class="combo-track"><div id="hud-p2-fill" class="combo-fill"></div></div>
-      <div id="hud-p2-ready" class="combo-ready-tag">⚡ COMBO SẴN SÀNG!</div>
+      <div id="hud-p2-ready" class="combo-ready-tag">⚡ SPIKE SẴN SÀNG!</div>
     </div>
 
     <div id="hud-phase-banner">GIAO BÓNG</div>
@@ -90,7 +90,7 @@
     <div class="touch-right">
       <button class="t-btn t-jump" data-action="up" type="button">▲ NHẢY</button>
       <div class="touch-action-row">
-        <button class="t-btn t-combo" data-action="combo" id="btn-touch-combo" type="button" disabled>🔥<br>COMBO</button>
+        <button class="t-btn t-combo" data-action="combo" id="btn-touch-combo" type="button" disabled>🔥<br>SPIKE</button>
         <button class="t-btn t-action" data-action="action" type="button">⚡<br>ĐÁNH</button>
       </div>
     </div>
@@ -105,7 +105,7 @@
 
       <div class="modal-header">
         <h1>🏐 Arcade Volleyball 3D</h1>
-        <p>20 nhân vật Chibi • 8 sân đấu • 8 loại bóng • Combo tích 10 năng lượng</p>
+        <p>20 nhân vật Chibi • 8 sân đấu • 8 loại bóng • SPIKE tích 10 năng lượng</p>
       </div>
 
       <div class="setup-row-2">
@@ -114,8 +114,8 @@
           <div class="mode-grid mode-grid-4">
             <button class="option-btn" data-mode="practice" type="button">🎯 Luyện tập</button>
             <button class="option-btn active" data-mode="ai" type="button">🤖 1P vs Máy</button>
-            <button class="option-btn" data-mode="pvp" type="button">👥 2P Cùng Máy</button>
-            <button class="option-btn" data-mode="p2p" type="button">🌐 Online P2P</button>
+            <button class="option-btn" data-mode="p2p" type="button">🌐 Online 1v1</button>
+            <button class="option-btn" data-mode="p2p2v2" type="button">🤝 Online 2vs2</button>
           </div>
         </div>
         <div id="ai-diff-section">
@@ -175,7 +175,7 @@
           <div class="filter-row" id="char-filter-row"></div>
           <div class="char-grid" id="char-grid"></div>
         </div>
-        <div class="combo-preview" id="char-combo-preview">⚡ Tuyệt chiêu: Sét Xuyên Mây</div>
+        <div class="combo-preview" id="char-combo-preview">⚡ Tuyệt chiêu SPIKE: Sét Xuyên Mây</div>
       </div>
 
       <div id="arena-section">
@@ -209,8 +209,7 @@
       <button class="primary-btn" id="btn-start" type="button">BẮT ĐẦU TRẬN ĐẤU!</button>
 
       <div class="controls-legend">
-        <strong>Người 1:</strong> A / D di chuyển • W nhảy • S rơi nhanh • Space / F đánh • <strong>Q / E:</strong> Combo (đủ 10 điểm)<br>
-        <strong>Người 2 (2P):</strong> ◀ / ▶ • ▲ • ▼ • Enter • <strong>Shift phải:</strong> Combo • <strong>ESC / P:</strong> Tạm dừng
+        <strong>Di chuyển:</strong> A / D hoặc ◀ / ▶ • <strong>Nhảy:</strong> W / ▲ • <strong>Rơi nhanh:</strong> S / ▼ • <strong>Đánh:</strong> Space / F • <strong>SPIKE:</strong> Q / E (đủ 10 điểm) • <strong>ESC / P:</strong> Tạm dừng
       </div>
     </div>
   </div>
@@ -314,14 +313,14 @@
           <div class="howto-icon">🦘</div>
           <div>
             <strong>Nhảy &amp; Đập bóng mạnh hơn</strong>
-            <p>Cảm ứng: Bấm <b>▲ NHẢY</b> (hoặc vuốt lên bên trái), kết hợp bấm <b>⚡ ĐÁNH</b> hoặc <b>🔥 COMBO</b> khi đang bay để tăng lực đập!<br>Bàn phím: <b>W / ▲</b> nhảy, <b>Space</b> đánh.</p>
+            <p>Cảm ứng: Bấm <b>▲ NHẢY</b> (hoặc vuốt lên bên trái), kết hợp bấm <b>⚡ ĐÁNH</b> hoặc <b>🔥 SPIKE</b> khi đang bay để tăng lực đập!<br>Bàn phím: <b>W / ▲</b> nhảy, <b>Space</b> đánh.</p>
           </div>
         </div>
         <div class="howto-item">
           <div class="howto-icon">🔥</div>
           <div>
-            <strong>Tuyệt chiêu Combo</strong>
-            <p>Chạm bóng để tích đủ <b>10 năng lượng</b>, sau đó bấm <b>🔥 COMBO</b> (hoặc phím <b>Q</b>) để tung chiêu đặc biệt!</p>
+            <strong>Tuyệt chiêu SPIKE</strong>
+            <p>Chạm bóng để tích đủ <b>10 năng lượng</b>, sau đó bấm <b>🔥 SPIKE</b> (hoặc phím <b>Q</b>) để tung chiêu đặc biệt!</p>
           </div>
         </div>
       </div>
