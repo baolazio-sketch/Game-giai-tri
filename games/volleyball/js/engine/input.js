@@ -93,13 +93,10 @@ export function createInputManager({ touchRoot } = {}) {
     keysDown.delete(e.code);
   }
 
-  function clampKnob(dx, dy, maxTravel) {
-    const dist = Math.hypot(dx, dy);
-    if (dist <= maxTravel || dist < 1e-4) {
-      return { knobX: dx, knobY: dy };
-    }
-    const scale = maxTravel / dist;
-    return { knobX: dx * scale, knobY: dy * scale };
+  function clampHorizontalKnob(dx, maxTravel) {
+    if (dx > maxTravel) return maxTravel;
+    if (dx < -maxTravel) return -maxTravel;
+    return dx;
   }
 
   function updateMoveZone(pointerId, clientX, clientY, isStart) {
@@ -107,41 +104,36 @@ export function createInputManager({ touchRoot } = {}) {
     const baseRect = (joyBaseEl || movePadEl).getBoundingClientRect();
     const baseCx = baseRect.left + baseRect.width / 2;
     const baseCy = baseRect.top + baseRect.height / 2;
-    const baseR = Math.max(40, baseRect.width / 2);
-    const maxTravel = Math.round(baseR * 0.62);
+    const baseR = Math.max(44, baseRect.width / 2);
+    const maxTravel = Math.round(baseR * 0.64);
 
     if (isStart) {
+      // +20% wider touch catch radius around Joykey (2.0x baseR) to prevent missed taps
       const distToBase = Math.hypot(clientX - baseCx, clientY - baseCy);
-      const anchoredCenter = Boolean(joyBaseEl && distToBase <= baseR * 1.65);
+      const anchoredCenter = Boolean(joyBaseEl && distToBase <= baseR * 2.0);
       const originX = anchoredCenter ? baseCx : clientX;
-      const originY = anchoredCenter ? baseCy : clientY;
       const dx = anchoredCenter ? (clientX - originX) : 0;
-      const dy = anchoredCenter ? (clientY - originY) : 0;
-      const { knobX, knobY } = clampKnob(dx, dy, maxTravel);
-      const dir = anchoredCenter ? (dx < -12 ? -1 : (dx > 12 ? 1 : 0)) : 0;
-      const swipeUp = anchoredCenter ? (dy < -(baseR * 0.85)) : false;
+      const knobX = clampHorizontalKnob(dx, maxTravel);
+      const dir = anchoredCenter ? (dx < -10 ? -1 : (dx > 10 ? 1 : 0)) : 0;
 
       moveZones.set(pointerId, {
         originX,
-        originY,
         baseR,
         maxTravel,
         anchoredCenter,
         knobX,
-        knobY,
+        knobY: 0,
         dir,
-        swipeUp
+        swipeUp: false
       });
     } else {
       const z = moveZones.get(pointerId);
       if (!z) return;
       const dx = clientX - z.originX;
-      const dy = clientY - z.originY;
-      const clamped = clampKnob(dx, dy, z.maxTravel);
-      z.knobX = clamped.knobX;
-      z.knobY = clamped.knobY;
-      z.dir = dx < -10 ? -1 : (dx > 10 ? 1 : 0);
-      z.swipeUp = z.anchoredCenter ? (dy < -(z.baseR * 0.85)) : (dy < -42);
+      z.knobX = clampHorizontalKnob(dx, z.maxTravel);
+      z.knobY = 0;
+      z.dir = dx < -8 ? -1 : (dx > 8 ? 1 : 0);
+      z.swipeUp = false;
     }
   }
 

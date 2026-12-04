@@ -4,6 +4,13 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Horizontal-Only Joykey Alignment & +20% Wider Touch Area] — 2026-12-04
+### Thay đổi
+- **Căn Joystick song song ngang hàng cụm nút Nhảy / Đánh (`css/style.css`, `index.html`)**: Tách dòng gợi ý `.touch-move-hint` thành `position: absolute` phía trên Joykey để không còn đẩy Joykey lên sát sân đấu; đưa cụm Joykey xuống sát đáy song song đối diện ngang hàng với cụm `▲ NHẢY` / `⚡ ĐÁNH` trên cả màn hình dọc (`390×844`), màn hình ngang rộng (`900×610`) lẫn điện thoại ngang (`956×440`).
+- **Chỉ di chuyển Trái / Phải & Mở rộng vùng cảm ứng +20% (`js/engine/input.js`, `css/style.css`, `index.html`)**: Bỏ hoàn toàn tính năng vuốt lên nhảy trên Joykey (`swipeUp = false`, `knobY = 0`), đổi Joykey thành thanh trượt ngang bo tròn (`136×112` / `132×108` / `120×96px`), đồng thời mở rộng bán kính bắt chạm thêm **+20%** (`baseR * 2.0`) và mở rộng vùng `#touch-move-zone` (`56vw` dọc / `44–54vw` ngang) để tránh bấm trượt.
+
+---
+
 ## [Joykey iOS Edge-Swipe Fix & Native WebSocket WSS Online Rewrite] — 2026-12-04
 ### Thay đổi
 - **Chống trùng thao tác vuốt Back trên iPhone/điện thoại (`css/style.css`, `js/engine/input.js`)**:

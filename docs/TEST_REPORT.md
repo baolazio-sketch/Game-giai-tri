@@ -8,6 +8,14 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Thiết kế lại Joystick Ngang hàng & Mở rộng Cảm ứng +20% (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check`):** **PASS 100%**.
+- **Trình duyệt thật (`390×844` Portrait, `900×610` Samsung Landscape, `956×440` Phone Landscape, `0` console error):**
+  - **Không còn vuốt lên nhảy**: Kéo lên/trái trên Joykey chỉ dịch `--jx: -42.0px`, giữ cứng `--jy: 0.0px`, thả tay trả về `0px` sạch sẽ (**PASS**).
+  - **Song song đối diện cụm nút phải**: Trên cả 3 kích thước màn hình (`390×844`, `900×610`, `956×440`), Joykey nằm sát đáy ngang hàng với cụm `▲ NHẢY` / `⚡ ĐÁNH`, không bị `.touch-move-hint` đội lên sát sân và không thừa khoảng trống bên dưới (**PASS**).
+
+---
+
 ## Báo cáo Kiểm thử Chống vuốt Back Joykey & Kết nối Online 2 Tab qua WebSocket WSS (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `test_mqtt_online.mjs`, `node --check`):** **PASS 100%** — kiểm chứng đóng gói/giải mã MQTT 3.1.1 (kể cả gói phân mảnh/gộp nhiều gói và payload UTF-8 tiếng Việt).
 - **Trình duyệt thật (`390×844` Portrait, `956×440` Landscape, `1280×800` 2 Tab song song, `0` console error):**
