@@ -61,6 +61,8 @@ export function createUiController(initialSettings, handlers) {
   const p2pStatusEl = document.getElementById('p2p-status');
 
   const scoreSection = document.getElementById('win-score-section');
+  const rallyRuleSection = document.getElementById('rally-rule-section');
+  const touchMoveHint = document.querySelector('.touch-move-hint');
   const charFilterRow = document.getElementById('char-filter-row');
   const charGrid = document.getElementById('char-grid');
   const charComboPreview = document.getElementById('char-combo-preview');
@@ -87,6 +89,7 @@ export function createUiController(initialSettings, handlers) {
   const modeTabs = Array.from(document.querySelectorAll('[data-mode]'));
   const diffTabs = Array.from(document.querySelectorAll('[data-diff]'));
   const scorePills = Array.from(document.querySelectorAll('[data-win-score]'));
+  const rallyRuleTabs = Array.from(document.querySelectorAll('[data-rally-rule]'));
   const charSideTabs = Array.from(document.querySelectorAll('[data-char-side]'));
 
   const cfg = { ...initialSettings };
@@ -96,6 +99,8 @@ export function createUiController(initialSettings, handlers) {
   let howtoOpen = false;
   let rotateDismissed = false;
   let rotateTimer = null;
+  let moveHintDismissed = false;
+  let moveHintTimer = null;
   let p2pReady = false;
   let p2pRole = null;
 
@@ -123,12 +128,16 @@ export function createUiController(initialSettings, handlers) {
     modeTabs.forEach((b) => b.classList.toggle('active', b.dataset.mode === cfg.mode));
     diffTabs.forEach((b) => b.classList.toggle('active', b.dataset.diff === cfg.difficulty));
     scorePills.forEach((b) => b.classList.toggle('active', Number(b.dataset.winScore) === cfg.winScore));
+    rallyRuleTabs.forEach((b) => b.classList.toggle('active', b.dataset.rallyRule === cfg.rallyRule));
 
     const isPractice = cfg.mode === 'practice';
+    const isContinuous = cfg.rallyRule === 'continuous';
     const isAi = cfg.mode === 'ai';
     const isP2p = cfg.mode === 'p2p';
-    scoreSection.classList.toggle('dimmed', isPractice);
-    scorePills.forEach((b) => { b.disabled = isPractice; });
+    if (rallyRuleSection) rallyRuleSection.classList.toggle('dimmed', isPractice);
+    rallyRuleTabs.forEach((b) => { b.disabled = isPractice; });
+    scoreSection.classList.toggle('dimmed', isPractice || isContinuous);
+    scorePills.forEach((b) => { b.disabled = isPractice || isContinuous; });
     aiDiffSection.classList.toggle('dimmed', !isAi);
     diffTabs.forEach((b) => { b.disabled = !isAi; });
     p2pPanel.classList.toggle('hidden', !isP2p);
@@ -277,6 +286,12 @@ export function createUiController(initialSettings, handlers) {
     cfg.winScore = Number(b.dataset.winScore);
     syncModeDiffScoreUI();
     handlers.onSettingsChange({ winScore: cfg.winScore });
+  }));
+
+  rallyRuleTabs.forEach((b) => b.addEventListener('click', () => {
+    cfg.rallyRule = b.dataset.rallyRule === 'continuous' ? 'continuous' : 'classic';
+    syncModeDiffScoreUI();
+    handlers.onSettingsChange({ rallyRule: cfg.rallyRule });
   }));
 
   charSideTabs.forEach((b) => b.addEventListener('click', () => {
@@ -444,6 +459,7 @@ export function createUiController(initialSettings, handlers) {
       comboBarLeft.classList.toggle('show', !inMenu);
       comboBarRight.classList.toggle('show', !inMenu);
 
+      const isContinuous = !isPractice && matchState.rallyRule === 'continuous';
       if (isPractice) {
         setText(hudScoreLeft, `R${matchState.rallyCount}`);
         setText(hudScoreRight, `Max ${matchState.bestRally}`);
@@ -455,12 +471,14 @@ export function createUiController(initialSettings, handlers) {
         const modeLabel = matchState.mode === 'ai'
           ? `1P vs AI (${diffLabel})`
           : (matchState.mode === 'p2p' ? 'Online P2P' : '2P Cùng Máy');
-        setText(hudModeBadge, `${modeLabel} • ${matchState.winScore} điểm`);
+        setText(hudModeBadge, isContinuous ? `${modeLabel} • Liên tục` : `${modeLabel} • ${matchState.winScore} điểm`);
       }
 
-      const totalSec = Math.max(0, Math.floor(matchState.matchTime || 0));
-      const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
-      const ss = String(totalSec % 60).padStart(2, '0');
+      const displaySec = isContinuous
+        ? Math.max(0, Math.ceil((matchState.continuousDuration || 90) - (matchState.matchTime || 0)))
+        : Math.max(0, Math.floor(matchState.matchTime || 0));
+      const mm = String(Math.floor(displaySec / 60)).padStart(2, '0');
+      const ss = String(displaySec % 60).padStart(2, '0');
       setText(hudTimer, `⏱ ${mm}:${ss}`);
 
       // Combo Energy Bars
@@ -528,14 +546,36 @@ export function createUiController(initialSettings, handlers) {
         rotateTimer = null;
       }
 
+      // Touch move hint: show for 10 seconds only, then hide cleanly
+      if (touchMoveHint) {
+        const shouldShowMoveHint = touchEnabled && inGameplay && !moveHintDismissed;
+        touchMoveHint.classList.toggle('fade-out', !shouldShowMoveHint);
+        if (shouldShowMoveHint && !moveHintTimer) {
+          moveHintTimer = setTimeout(() => {
+            moveHintDismissed = true;
+            touchMoveHint.classList.add('fade-out');
+            moveHintTimer = null;
+          }, 10000);
+        } else if (!inGameplay && moveHintTimer) {
+          clearTimeout(moveHintTimer);
+          moveHintTimer = null;
+        }
+      }
+
       if (inOver) {
-        const winText = matchState.winner === 'left'
-          ? `🏆 ${cLeft.badge} ${cLeft.name} CHIẾN THẮNG!`
-          : (matchState.mode === 'ai' ? `🤖 ${cRight.name} (AI) CHIẾN THẮNG!` : `🏆 ${cRight.badge} ${cRight.name} CHIẾN THẮNG!`);
+        const winText = matchState.winner === 'draw'
+          ? '🤝 HÒA NHAU!'
+          : matchState.winner === 'left'
+            ? `🏆 ${cLeft.badge} ${cLeft.name} CHIẾN THẮNG!`
+            : (matchState.mode === 'ai' ? `🤖 ${cRight.name} (AI) CHIẾN THẮNG!` : `🏆 ${cRight.badge} ${cRight.name} CHIẾN THẮNG!`);
         setText(overTitle, winText);
         setText(overReason, matchState.winReason === 'afk'
           ? 'Thắng do đối thủ không thao tác trong 10 giây (AFK)'
-          : `Đạt mục tiêu ${matchState.winScore} điểm`);
+          : (matchState.winReason === 'time'
+            ? `Hết thời gian ${matchState.continuousDuration || 90} giây`
+            : (matchState.winReason === 'time_draw'
+              ? `Hết thời gian ${matchState.continuousDuration || 90} giây • Tỷ số hòa`
+              : `Đạt mục tiêu ${matchState.winScore} điểm`)));
         setText(overScore, `Tỷ số: ${matchState.scores.left} - ${matchState.scores.right} • Chuỗi dài nhất: ${matchState.bestRally}`);
       }
 

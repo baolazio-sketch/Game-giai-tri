@@ -1,10 +1,13 @@
 const PEER_PREFIX = 'arcade-volley-3d-';
 const PEER_CONFIG = {
   debug: 0,
+  pingInterval: 5000,
   config: {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:stun3.l.google.com:19302' },
       { urls: 'stun:global.stun.twilio.com:3478' }
     ]
   }
@@ -134,6 +137,12 @@ export function createOnlineManager(callbacks = {}) {
         emitStatus(`⚠️ Bạn bè đã rời phòng ${roomCode}.`, false);
         if (callbacks.onDisconnect) callbacks.onDisconnect('guest_left');
       });
+    });
+
+    peer.on('disconnected', () => {
+      if (peer && !peer.destroyed) {
+        try { peer.reconnect(); } catch (_) {}
+      }
     });
 
     peer.on('error', (err) => {

@@ -50,6 +50,11 @@ export const STUCK_TIME_LIMIT = 0.55;
 // Match rules & timing
 export const WIN_SCORE_OPTIONS = [5, 10, 15];
 export const DEFAULT_WIN_SCORE = 5;
+export const RALLY_RULES = ['classic', 'continuous'];
+export const DEFAULT_RALLY_RULE = 'classic';
+export const CONTINUOUS_MATCH_DURATION = 90;
+export const AIR_STRIKE_POWER_MUL = 1.16;
+export const AIR_COMBO_POWER_MUL = 1.15;
 export const SERVE_READY_DURATION = 0.55;
 export const POINT_CELEBRATION_DURATION = 1.25;
 export const PLAYER_SPAWN_X = 5.6;

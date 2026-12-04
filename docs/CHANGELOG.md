@@ -4,6 +4,18 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Gameplay & Cartoon UI Polish] — 2026-12-04 — Thumbnail đồng nhất, luật Liên tục 90s, tăng lực khi nhảy, giao diện hoạt hình
+### Thay đổi
+- **Thumbnail & mô tả trang chủ (`assets/thumbs/volleyball.svg`, `hub/games-registry.js`)**: Vẽ lại thumbnail với 2 nhân vật chibi 3D đồng nhất tạo hình trong game (*Sấm Chớp* & *Mèo Máy Xanh*), lưới hồng-trắng và bóng cartoon, kèm tagline ngắn gọn `Bóng chuyền Chibi 3D: đấu AI, 2P & Online P2P!`.
+- **Ẩn gợi ý kéo di chuyển sau 10s (`js/render/ui.js`, `css/style.css`)**: `.touch-move-hint` chỉ hiển thị 10 giây khi vào trận rồi tự mờ ẩn (`fade-out`), vẫn giữ vùng chạm nửa trái màn hình hoạt động bình thường.
+- **Tăng lực khi nhảy + Đánh / Combo (`js/engine/physics.js`, `js/config.js`)**: Khi nhân vật đang bay (`inAir`), bấm `⚡ ĐÁNH` (`AIR_STRIKE_POWER_MUL = 1.16`) hoặc `🔥 COMBO` (`AIR_COMBO_POWER_MUL = 1.15`) sẽ tăng tốc độ & sức mạnh cú đập (kẹp an toàn trong `BALL_MAX_SPEED`).
+- **Luật chơi tùy chọn: Liên tục 90s (`js/engine/match.js`, `js/engine/physics.js`, `js/engine/storage.js`, `index.html`, `js/render/ui.js`, `js/main.js`)**:
+  - Thêm lựa chọn **🏐 Chuẩn (Giao lại)** vs **⚡ Liên tục 90s** (`rallyRule`).
+  - Trong chế độ Liên tục: bóng chạm đất vẫn nảy tiếp để chơi liên tục và cộng +1 điểm cho đối thủ (kể cả khi tự làm rơi bóng bên sân mình); chỉ giao bóng lại khi bóng mất đà/không thể đẩy lên (`dead_ball_reset`); hết 90 giây tổng kết điểm (hỗ trợ thắng/thua/hòa) và đồng bộ đầy đủ qua Online P2P.
+- **Giao diện hoạt hình nhẹ nhàng & kiểm tra Online P2P (`css/style.css`, `js/engine/online.js`)**: Làm mới nút topbar (`.pill-btn`, `#btn-home-top`) và nút modal theo phong cách hoạt hình bo tròn nhẹ nhàng; bổ sung STUN server, `pingInterval: 5000` và tự động `peer.reconnect()` khi rớt tín hiệu chờ phòng.
+
+---
+
 ## [UX, Touch & Online P2P Polish] — 2026-12-04 — Nâng cấp điều khiển cảm ứng, hướng dẫn, đồng hồ & sửa tạo phòng Online
 ### Thay đổi
 - **Di chuyển cảm ứng nửa màn hình trái (`js/engine/input.js`, `index.html`, `css/style.css`)**: Bỏ 2 nút ◀/▶ nhỏ; người chơi có thể chạm và kéo ở bất kỳ vị trí nào trong **1/2 màn hình bên trái** để di chuyển trái/phải và vuốt lên để nhảy, kèm vòng tròn `#touch-move-knob` trực quan.

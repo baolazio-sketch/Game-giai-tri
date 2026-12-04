@@ -49,6 +49,8 @@ function buildSnapshot(s) {
   return {
     mode: s.mode,
     winScore: s.winScore,
+    rallyRule: s.rallyRule,
+    continuousDuration: s.continuousDuration,
     leftCharId: s.leftCharId,
     rightCharId: s.rightCharId,
     arenaId: s.arenaId,
@@ -81,6 +83,8 @@ function applyRemoteSnapshot(snap, events) {
   const s = match.state;
   s.mode = snap.mode;
   s.winScore = snap.winScore;
+  if (snap.rallyRule) s.rallyRule = snap.rallyRule;
+  if (typeof snap.continuousDuration === 'number') s.continuousDuration = snap.continuousDuration;
   s.leftCharId = snap.leftCharId;
   s.rightCharId = snap.rightCharId;
   s.arenaId = snap.arenaId;
@@ -185,6 +189,7 @@ ui = createUiController(initialSettings, {
       mode: cfg.mode,
       difficulty: cfg.difficulty,
       winScore: cfg.winScore,
+      rallyRule: cfg.rallyRule,
       leftCharId: cfg.leftCharId,
       rightCharId: cfg.rightCharId,
       arenaId: cfg.arenaId,
@@ -202,6 +207,7 @@ ui = createUiController(initialSettings, {
     if (cfg.mode === 'p2p' && online.getState().role === 'host') {
       online.sendMatchStart({
         winScore: cfg.winScore,
+        rallyRule: cfg.rallyRule,
         leftCharId: cfg.leftCharId,
         rightCharId: cfg.rightCharId,
         arenaId: cfg.arenaId,
@@ -212,6 +218,7 @@ ui = createUiController(initialSettings, {
   onLoadoutPreview(cfg) {
     saveSettings({
       difficulty: cfg.difficulty,
+      rallyRule: cfg.rallyRule,
       leftCharId: cfg.leftCharId,
       rightCharId: cfg.rightCharId,
       arenaId: cfg.arenaId,
@@ -224,6 +231,7 @@ ui = createUiController(initialSettings, {
     } else if (net.connected && net.role === 'host') {
       online.sendHostLoadout({
         winScore: cfg.winScore,
+        rallyRule: cfg.rallyRule,
         leftCharId: cfg.leftCharId,
         arenaId: cfg.arenaId,
         ballId: cfg.ballId
@@ -233,6 +241,7 @@ ui = createUiController(initialSettings, {
   onP2pCreate(cfg) {
     online.createRoom({
       winScore: cfg.winScore,
+      rallyRule: cfg.rallyRule,
       leftCharId: cfg.leftCharId,
       rightCharId: cfg.rightCharId,
       arenaId: cfg.arenaId,

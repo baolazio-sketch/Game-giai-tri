@@ -26,7 +26,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   touchHandedness: 'right',
   touchScale: 1.0,
   touchOpacity: 0.85,
-  skipHowToPlay: false
+  skipHowToPlay: false,
+  rallyRule: 'classic'
 });
 
 function clamp(v, min, max) {
@@ -42,11 +43,13 @@ export function sanitizeSettings(raw) {
   const mode = ['practice', 'ai', 'pvp', 'p2p'].includes(src.mode) ? src.mode : DEFAULT_SETTINGS.mode;
   const difficulty = AI_DIFFICULTIES.includes(src.difficulty) ? src.difficulty : DEFAULT_SETTINGS.difficulty;
   const winScore = WIN_SCORE_OPTIONS.includes(Number(src.winScore)) ? Number(src.winScore) : DEFAULT_SETTINGS.winScore;
+  const rallyRule = src.rallyRule === 'continuous' ? 'continuous' : 'classic';
 
   return {
     mode,
     difficulty,
     winScore,
+    rallyRule,
     leftCharId: validId(CHARACTERS, src.leftCharId, DEFAULT_SETTINGS.leftCharId),
     rightCharId: validId(CHARACTERS, src.rightCharId, DEFAULT_SETTINGS.rightCharId),
     arenaId: validId(ARENAS, src.arenaId, DEFAULT_SETTINGS.arenaId),

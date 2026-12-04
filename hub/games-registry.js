@@ -10,7 +10,7 @@ window.ARCADE_GAMES = [
   {
     id: 'volleyball',
     title: 'Arcade Volleyball 3D',
-    tagline: 'Đánh bóng chuyền chibi 3D đối kháng cực nhanh.',
+    tagline: 'Bóng chuyền Chibi 3D: đấu AI, 2P & Online P2P!',
     path: './games/volleyball/',
     thumb: './assets/thumbs/volleyball.svg',
     accent: '#38bdf8'

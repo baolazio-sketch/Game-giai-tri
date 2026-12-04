@@ -6,7 +6,9 @@ import {
   AFK_WARN_SECONDS,
   AFK_FORFEIT_SECONDS,
   DEFAULT_AI_DIFFICULTY,
-  AI_DIFFICULTIES
+  AI_DIFFICULTIES,
+  DEFAULT_RALLY_RULE,
+  CONTINUOUS_MATCH_DURATION
 } from '../config.js';
 import { getCharacterById } from '../content/characters.js';
 import { getArenaById } from '../content/arenas.js';
@@ -64,6 +66,8 @@ export function createMatchController() {
     mode: 'practice', // 'practice' | 'ai' | 'pvp'
     difficulty: DEFAULT_AI_DIFFICULTY,
     winScore: DEFAULT_WIN_SCORE,
+    rallyRule: DEFAULT_RALLY_RULE,
+    continuousDuration: CONTINUOUS_MATCH_DURATION,
     leftCharId: 'sparky',
     rightCharId: 'blaze',
     arenaId: 'beach',
@@ -79,7 +83,7 @@ export function createMatchController() {
     phaseTimer: 0,
     matchTime: 0,
     winner: null,
-    winReason: null, // 'score' | 'afk' | null
+    winReason: null, // 'score' | 'afk' | 'time' | 'time_draw' | null
     comboEnergy: combo.energy,
     comboCharged: combo.chargedTimer,
     afk: {
@@ -107,11 +111,14 @@ export function createMatchController() {
     return WIN_SCORE_OPTIONS.includes(v) ? v : DEFAULT_WIN_SCORE;
   }
 
-  function setLoadout({ leftCharId, rightCharId, arenaId, ballId, difficulty } = {}) {
+  function setLoadout({ leftCharId, rightCharId, arenaId, ballId, difficulty, rallyRule } = {}) {
     if (leftCharId) state.leftCharId = getCharacterById(leftCharId).id;
     if (rightCharId) state.rightCharId = getCharacterById(rightCharId).id;
     if (arenaId) state.arenaId = getArenaById(arenaId).id;
     if (ballId) state.ballId = getBallById(ballId).id;
+    if (rallyRule === 'continuous' || rallyRule === 'classic') {
+      state.rallyRule = rallyRule;
+    }
     if (difficulty && AI_DIFFICULTIES.includes(difficulty)) {
       state.difficulty = difficulty;
       ai.setDifficulty(difficulty);
@@ -121,6 +128,7 @@ export function createMatchController() {
   function startMatch({
     mode = state.mode,
     winScore = state.winScore,
+    rallyRule = state.rallyRule,
     difficulty = state.difficulty,
     leftCharId = state.leftCharId,
     rightCharId = state.rightCharId,
@@ -129,7 +137,8 @@ export function createMatchController() {
   } = {}) {
     state.mode = ['practice', 'ai', 'pvp', 'p2p'].includes(mode) ? mode : 'practice';
     state.winScore = validateWinScore(Number(winScore));
-    setLoadout({ leftCharId, rightCharId, arenaId, ballId, difficulty });
+    state.continuousDuration = CONTINUOUS_MATCH_DURATION;
+    setLoadout({ leftCharId, rightCharId, arenaId, ballId, difficulty, rallyRule });
 
     state.scores.left = 0;
     state.scores.right = 0;
@@ -162,6 +171,7 @@ export function createMatchController() {
     return startMatch({
       mode: state.mode,
       winScore: state.winScore,
+      rallyRule: state.rallyRule,
       difficulty: state.difficulty,
       leftCharId: state.leftCharId,
       rightCharId: state.rightCharId,
@@ -301,9 +311,11 @@ export function createMatchController() {
     }
 
     const isPractice = state.mode === 'practice';
+    const isContinuous = !isPractice && state.rallyRule === 'continuous';
     const physEvents = stepPhysics(phys, p1Input, effectiveP2Input, dt, {
       mode: isPractice ? 'practice' : 'match',
       allowScoring: !isPractice,
+      continuous: isContinuous,
       freezeBall: false,
       consumeCombo(side) {
         if (combo.consumeChargeIfReady(side)) {
@@ -340,10 +352,31 @@ export function createMatchController() {
         state.lastPointWinner = winnerSide;
         state.serveSide = winnerSide;
         state.rallyCount = 0;
-        state.phase = 'point_scored';
-        state.phaseTimer = POINT_CELEBRATION_DURATION;
         ev.winnerSide = winnerSide;
+        if (!isContinuous) {
+          state.phase = 'point_scored';
+          state.phaseTimer = POINT_CELEBRATION_DURATION;
+        }
+      } else if (ev.type === 'dead_ball_reset' && isContinuous) {
+        resetEntitiesForServe(phys, state.serveSide);
+        state.phase = 'serve_ready';
+        state.phaseTimer = SERVE_READY_DURATION;
       }
+    }
+
+    if (isContinuous && state.phase === 'playing' && state.matchTime >= state.continuousDuration) {
+      state.phase = 'match_over';
+      if (state.scores.left > state.scores.right) {
+        state.winner = 'left';
+        state.winReason = 'time';
+      } else if (state.scores.right > state.scores.left) {
+        state.winner = 'right';
+        state.winReason = 'time';
+      } else {
+        state.winner = 'draw';
+        state.winReason = 'time_draw';
+      }
+      events.push({ type: 'match_over', winner: state.winner, reason: state.winReason });
     }
 
     // AFK check ONLY during active match play (disabled in Practice Mode)

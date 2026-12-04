@@ -37,7 +37,9 @@ import {
   PLAYER_SPAWN_X,
   SERVE_X,
   SERVE_Y,
-  SHOT_PRESETS
+  SHOT_PRESETS,
+  AIR_STRIKE_POWER_MUL,
+  AIR_COMBO_POWER_MUL
 } from '../config.js';
 import { applyComboShot } from './combo.js';
 
@@ -78,6 +80,8 @@ export function createPhysicsState() {
       lastHitBy: null
     },
     ballGroundedThisRally: false,
+    groundScoreCooldown: 0,
+    deadBallTimer: 0,
     netEventCooldown: 0,
     wallEventCooldown: 0,
     stuckTimer: 0
@@ -98,6 +102,8 @@ export function resetEntitiesForServe(phys, serveSide = 'left') {
   phys.ball.comboFx = null;
   phys.ball.lastHitBy = null;
   phys.ballGroundedThisRally = false;
+  phys.groundScoreCooldown = 0;
+  phys.deadBallTimer = 0;
   phys.netEventCooldown = 0;
   phys.wallEventCooldown = 0;
   phys.stuckTimer = 0;
@@ -345,7 +351,25 @@ function resolveCourtAndNetCollisions(phys, prevX, prevY, options, events) {
   if (b.y - BALL_R <= GROUND_Y) {
     b.y = GROUND_Y + BALL_R;
     b.comboFx = null;
-    if (options.mode === 'match' && options.allowScoring && !phys.ballGroundedThisRally) {
+    if (options.mode === 'match' && options.allowScoring && options.continuous) {
+      if (phys.groundScoreCooldown <= 0) {
+        phys.groundScoreCooldown = 0.42;
+        const loserSide = b.x < 0 ? 'left' : 'right';
+        events.push({ type: 'ground_score', loserSide, x: b.x, continuous: true });
+      }
+      if (b.vy < 0) {
+        const impactSpeed = -b.vy;
+        b.vy = Math.max(5.8, Math.min(11.5, impactSpeed * 0.78));
+        b.vx *= 0.85;
+        b.vrot = -b.vx * 1.4;
+        b.isStrike = false;
+        if (impactSpeed > 1.0) {
+          events.push({ type: 'ground_bounce', x: b.x, y: GROUND_Y, speed: impactSpeed });
+        }
+      } else if (b.vy < 5.2) {
+        b.vy = 5.8;
+      }
+    } else if (options.mode === 'match' && options.allowScoring && !phys.ballGroundedThisRally) {
       phys.ballGroundedThisRally = true;
       const loserSide = b.x < 0 ? 'left' : 'right';
       b.vy = Math.abs(b.vy) * 0.45;
@@ -384,6 +408,11 @@ function applyPlayerBallHit(p, b, input, nx, ny, options, events) {
 
   if (comboDef) {
     applyComboShot(p, b, comboDef);
+    if (inAir) {
+      b.vx *= AIR_COMBO_POWER_MUL;
+      b.vy *= AIR_COMBO_POWER_MUL;
+      clampBallSpeed(b);
+    }
     p.hitCooldown = HIT_COOLDOWN;
     b.lastHitBy = p.id;
     events.push({
@@ -394,6 +423,7 @@ function applyPlayerBallHit(p, b, input, nx, ny, options, events) {
       colorPrimary: comboDef.colorPrimary,
       colorSecondary: comboDef.colorSecondary,
       sfxPitch: comboDef.sfxPitch,
+      aerialBoost: inAir,
       x: b.x,
       y: b.y
     });
@@ -433,6 +463,11 @@ function applyPlayerBallHit(p, b, input, nx, ny, options, events) {
       b.vy = inAir ? preset.airVy : preset.groundVy;
     }
 
+    if (inAir) {
+      b.vx *= AIR_STRIKE_POWER_MUL;
+      if (b.vy < 0) b.vy *= 1.1;
+    }
+
     b.isStrike = true;
     b.vrot = -b.vx * 1.8;
     clampBallSpeed(b);
@@ -445,6 +480,7 @@ function applyPlayerBallHit(p, b, input, nx, ny, options, events) {
       y: b.y,
       isStrike: true,
       strikeDir,
+      aerialBoost: inAir,
       validTouch: true,
       speed: Math.hypot(b.vx, b.vy)
     });
@@ -545,7 +581,8 @@ export function stepPhysics(phys, rawP1Input, rawP2Input, dt, options = {}) {
   const mode = options.mode === 'practice' ? 'practice' : 'match';
   const allowScoring = options.allowScoring !== false;
   const freezeBall = Boolean(options.freezeBall);
-  const stepOptions = { mode, allowScoring, consumeCombo: options.consumeCombo };
+  const continuous = Boolean(options.continuous);
+  const stepOptions = { mode, allowScoring, continuous, consumeCombo: options.consumeCombo };
 
   const p1Input = normalizeInput(rawP1Input);
   const p2Input = normalizeInput(rawP2Input);
@@ -553,6 +590,7 @@ export function stepPhysics(phys, rawP1Input, rawP2Input, dt, options = {}) {
 
   if (phys.netEventCooldown > 0) phys.netEventCooldown = Math.max(0, phys.netEventCooldown - dt);
   if (phys.wallEventCooldown > 0) phys.wallEventCooldown = Math.max(0, phys.wallEventCooldown - dt);
+  if (phys.groundScoreCooldown > 0) phys.groundScoreCooldown = Math.max(0, phys.groundScoreCooldown - dt);
 
   updatePlayer(phys.p1, p1Input, dt, events);
   updatePlayer(phys.p2, p2Input, dt, events);
@@ -599,10 +637,14 @@ export function stepPhysics(phys, rawP1Input, rawP2Input, dt, options = {}) {
     resolvePlayerBallCollisions(phys, p1Input, p2Input, stepOptions, events);
   }
 
+  if (events.some((ev) => ev.type === 'ball_hit' || ev.type === 'combo_hit')) {
+    phys.deadBallTimer = 0;
+  }
+
   // Anti-stuck watchdog for ball lodged atop net or wedged above ground
   const speed = Math.hypot(b.vx, b.vy);
   const aboveGround = b.y > GROUND_Y + BALL_R + 0.08;
-  if (aboveGround && speed < STUCK_SPEED_EPS && (!phys.ballGroundedThisRally || mode === 'practice')) {
+  if (aboveGround && speed < STUCK_SPEED_EPS && (!phys.ballGroundedThisRally || mode === 'practice' || continuous)) {
     phys.stuckTimer += dt;
     if (phys.stuckTimer >= STUCK_TIME_LIMIT) {
       b.comboFx = null;
@@ -620,6 +662,18 @@ export function stepPhysics(phys, rawP1Input, rawP2Input, dt, options = {}) {
     }
   } else {
     phys.stuckTimer = 0;
+  }
+
+  if (continuous && mode === 'match' && allowScoring) {
+    if (b.y <= GROUND_Y + BALL_R + 0.45 && speed < 3.4) {
+      phys.deadBallTimer += dt;
+      if (phys.deadBallTimer >= 1.1) {
+        phys.deadBallTimer = 0;
+        events.push({ type: 'dead_ball_reset', side: b.x < 0 ? 'left' : 'right' });
+      }
+    } else {
+      phys.deadBallTimer = Math.max(0, phys.deadBallTimer - dt * 2.0);
+    }
   }
 
   return events;

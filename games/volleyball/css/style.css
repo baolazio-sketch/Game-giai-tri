@@ -66,26 +66,40 @@ canvas#gl {
 }
 
 .pill-btn {
-  background: rgba(15, 23, 42, 0.78);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border);
-  color: var(--text);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(6px);
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-bottom: 3px solid #cbd5e1;
+  color: #1e293b;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 700;
-  padding: 6px 11px;
+  font-weight: 800;
+  padding: 5px 12px;
   border-radius: 999px;
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  transition: transform 0.12s ease, background 0.12s ease;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+  transition: background 0.12s ease, filter 0.12s ease;
 }
 
 .pill-btn:hover {
-  background: rgba(30, 41, 59, 0.96);
-  transform: translateY(-1px);
+  background: #ffffff;
+  filter: brightness(1.03);
+}
+
+.pill-btn:active {
+  transform: translateY(1px);
+  border-bottom-width: 2px;
+}
+
+#btn-home-top {
+  background: rgba(224, 242, 254, 0.92);
+  border-color: #bae6fd;
+  border-bottom-color: #38bdf8;
+  color: #0369a1;
 }
 
 /* HUD */
@@ -384,13 +398,18 @@ canvas#gl {
 .touch-move-hint {
   font-size: 11px;
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.56);
-  background: rgba(15, 23, 42, 0.36);
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(15, 23, 42, 0.42);
   padding: 4px 12px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   pointer-events: none;
   user-select: none;
+  transition: opacity 0.4s ease;
+}
+
+.touch-move-hint.fade-out {
+  opacity: 0;
 }
 
 .touch-right {
@@ -481,8 +500,8 @@ canvas#gl {
   position: fixed;
   inset: 0;
   z-index: 30;
-  background: rgba(15, 23, 42, 0.78);
-  backdrop-filter: blur(8px);
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -497,11 +516,11 @@ canvas#gl {
 .modal {
   width: 100%;
   max-width: 480px;
-  background: var(--panel);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 22px;
+  background: rgba(24, 38, 68, 0.94);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  border-radius: 24px;
   padding: 18px 20px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.55);
   max-height: 94vh;
   overflow-y: auto;
 }
@@ -802,15 +821,16 @@ canvas#gl {
   width: 100%;
   margin-top: 14px;
   padding: 11px 18px;
-  border: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #facc15, #fb923c);
+  border: 2px solid #fef08a;
+  border-bottom: 4px solid #d97706;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fde047, #fb923c);
   color: #1e1b4b;
   font-family: inherit;
   font-size: 16px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(250, 204, 21, 0.32);
+  box-shadow: 0 8px 20px rgba(250, 204, 21, 0.28);
 }
 
 .secondary-stack {
@@ -823,9 +843,10 @@ canvas#gl {
 .secondary-btn {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 12px;
-  background: #334155;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  border-bottom: 3px solid #1e293b;
+  border-radius: 14px;
+  background: #3b4f73;
   color: #ffffff;
   font-family: inherit;
   font-size: 14px;

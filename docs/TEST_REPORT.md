@@ -8,6 +8,12 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Gameplay Liên tục 90s, Tăng lực Nhảy & Giao diện Hoạt hình (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check`, `diff` Tháp Bánh 3D, kiểm tra `NEW_GAMEPLAY_VERIFIED_OK`):** **PASS 100%** — xác nhận tăng lực khi nhảy + đánh/combo, bóng chạm đất nảy tiếp & tính điểm đối thủ trong chế độ Liên tục, `dead_ball_reset` khi bóng mất đà, và kết thúc trận đúng 90s.
+- **Trình duyệt thật (`1280×800` & `844×390`):** **PASS** — Arcade Hub hiển thị thumbnail Chibi mới & tagline mới; chọn `⚡ Liên tục 90s` khóa mục tiêu điểm và đếm ngược `⏱ 01:30` → `⏱ 01:27`; `.touch-move-hint` tự ẩn sau 10s (`fade-out`); tạo phòng Online P2P ra mã `KHQEUB` với **0 console error**.
+
+---
+
 ## Báo cáo Kiểm thử Cập nhật UX, Touch & Online P2P (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check` toàn bộ JS, `diff` Tháp Bánh 3D):** **PASS 100%**.
 - **Desktop (`1280×800`) — How-To-Play & Đồng hồ trận đấu:** **PASS** — Bấm `BẮT ĐẦU TRẬN ĐẤU!` mở `#howto-overlay`; tích `"Không hiển thị hướng dẫn này vào lần sau"` và vào trận -> `#hud-timer` (`⏱ 00:00` -> `⏱ 00:03`) chạy chuẩn; tải lại trang và bấm bắt đầu -> bỏ qua modal vào thẳng trận; **0 console error**.
