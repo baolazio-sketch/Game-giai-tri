@@ -4,6 +4,14 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Combo-Only Shake, Landscape Full-Height Camera & Default-Random Arena Picker] — 2026-12-04
+### Thay đổi
+- **Giữ rung màn hình chỉ cho Combo (`js/render/renderer.js`)**: Gỡ bỏ hoàn toàn rung camera khi bóng chạm đất (`ground_score`) và chạm/đập thường (`ball_hit`) để loại bỏ cảm giác giật lag, nhức mắt; chỉ giữ hiệu ứng rung dứt khoát cho tuyệt chiêu **Combo** (`combo_hit`).
+- **Camera Landscape toàn chiều cao cho màn hình 6.5"–6.9" (`js/render/renderer.js`, `index.html`, `css/style.css`)**: Triển khai Phương án A (`targetCamFov = 38`, `neededHalfH = 5.65`, `targetBaseCamY = 5.35`, `targetLookY = 4.55`), camera cố định không lắc ngang trong chế độ ngang giúp nhân vật cân đối (~15% chiều cao màn hình), nhìn trọn khoảng không trên cao khi bóng bổng, giới hạn DPR `1.75` trên màn hình nhỏ để mượt mà, kèm mũi tên chỉ hướng `#ball-offscreen-indicator` dự phòng ở mép trên.
+- **Ẩn danh sách sân & mặc định Ngẫu nhiên (`index.html`, `js/render/ui.js`, `js/engine/storage.js`, `js/main.js`, `css/style.css`)**: Đặt `arenaId = 'random'` mặc định, ẩn bảng `#arena-picker-panel` (`🏟️ Chọn sân ▾` / `🏟️ Ẩn sân ▴`), tự đổi sân mỗi trận/chơi lại và đồng bộ sân đã bốc sang Online P2P.
+
+---
+
 ## [Game UI Optimization — Portrait/Landscape, 2x Ball, iOS Touch & Home Icon] — 2026-12-04
 ### Thay đổi
 - **Volleyball Portrait 25% / 50% / 25% & Zoom sân (`css/style.css`, `js/render/renderer.js`)**: Tách riêng `@media (orientation: portrait)` — 25% trên cho bảng tỷ số/combo/menu, 50% giữa zoom cận cảnh nhân vật & sân đấu, 25% dưới cho nút cảm ứng.

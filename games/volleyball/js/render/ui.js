@@ -1,6 +1,6 @@
 import { COMBO_MAX_ENERGY, AFK_FORFEIT_SECONDS } from '../config.js';
 import { CHARACTER_GROUPS, CHARACTERS, getCharacterById } from '../content/characters.js';
-import { ARENAS } from '../content/arenas.js';
+import { ARENAS, getArenaById } from '../content/arenas.js';
 import { BALLS } from '../content/balls.js';
 
 export function createUiController(initialSettings, handlers) {
@@ -68,8 +68,10 @@ export function createUiController(initialSettings, handlers) {
   const charSummary = document.getElementById('char-summary');
   const btnToggleChars = document.getElementById('btn-toggle-chars');
   const btnRandomChar = document.getElementById('btn-random-char');
+  const arenaPickerPanel = document.getElementById('arena-picker-panel');
+  const arenaSummary = document.getElementById('arena-summary');
   const btnRandomArena = document.getElementById('btn-random-arena');
-  const btnRandomAll = document.getElementById('btn-random-all');
+  const btnToggleArenas = document.getElementById('btn-toggle-arenas');
   const charFilterRow = document.getElementById('char-filter-row');
   const charGrid = document.getElementById('char-grid');
   const charComboPreview = document.getElementById('char-combo-preview');
@@ -103,6 +105,7 @@ export function createUiController(initialSettings, handlers) {
   let editingSide = 'left';
   let activeGroup = 'all';
   let charsExpanded = false;
+  let arenasExpanded = false;
   let settingsOpen = false;
   let howtoOpen = false;
   let rotateDismissed = false;
@@ -258,9 +261,15 @@ export function createUiController(initialSettings, handlers) {
     renderCharacterGrid();
   }
 
-  function randomizeArena() {
-    cfg.arenaId = pickRandomId(ARENAS, [cfg.arenaId]);
-    renderArenaAndBallGrids();
+  function syncArenaPickerVisibility() {
+    if (arenaPickerPanel) {
+      arenaPickerPanel.classList.toggle('hidden', !arenasExpanded);
+    }
+    if (btnToggleArenas) {
+      btnToggleArenas.textContent = arenasExpanded ? '🏟️ Ẩn sân ▴' : '🏟️ Chọn sân ▾';
+      btnToggleArenas.setAttribute('aria-expanded', String(arenasExpanded));
+      btnToggleArenas.classList.toggle('active', arenasExpanded);
+    }
   }
 
   function renderSwatchGrid(container, items, selectedId, onPick) {
@@ -287,11 +296,20 @@ export function createUiController(initialSettings, handlers) {
   }
 
   function renderArenaAndBallGrids() {
-    renderSwatchGrid(arenaGrid, ARENAS, cfg.arenaId, (id) => {
+    const isRandomArena = cfg.arenaId === 'random';
+    renderSwatchGrid(arenaGrid, ARENAS, isRandomArena ? '' : cfg.arenaId, (id) => {
       cfg.arenaId = id;
       renderArenaAndBallGrids();
       handlers.onLoadoutPreview(cfg);
     });
+    if (btnRandomArena) {
+      btnRandomArena.classList.toggle('active', isRandomArena);
+    }
+    if (arenaSummary) {
+      arenaSummary.textContent = isRandomArena
+        ? '🎲 Sân ngẫu nhiên (tự đổi mỗi trận)'
+        : `🏟️ ${getArenaById(cfg.arenaId).name}`;
+    }
     renderSwatchGrid(ballGrid, BALLS, cfg.ballId, (id) => {
       cfg.ballId = id;
       renderArenaAndBallGrids();
@@ -467,18 +485,16 @@ export function createUiController(initialSettings, handlers) {
 
   if (btnRandomArena) {
     btnRandomArena.addEventListener('click', () => {
-      randomizeArena();
+      cfg.arenaId = 'random';
+      renderArenaAndBallGrids();
       handlers.onLoadoutPreview(cfg);
     });
   }
 
-  if (btnRandomAll) {
-    btnRandomAll.addEventListener('click', () => {
-      randomizeCharacters();
-      if (!(cfg.mode === 'p2p' && p2pRole === 'guest')) {
-        randomizeArena();
-      }
-      handlers.onLoadoutPreview(cfg);
+  if (btnToggleArenas) {
+    btnToggleArenas.addEventListener('click', () => {
+      arenasExpanded = !arenasExpanded;
+      syncArenaPickerVisibility();
     });
   }
 
@@ -487,6 +503,7 @@ export function createUiController(initialSettings, handlers) {
   renderCharacterGrid();
   syncCharPickerVisibility();
   renderArenaAndBallGrids();
+  syncArenaPickerVisibility();
   syncSettingsUI();
 
   return {

@@ -1,5 +1,5 @@
 import { FIXED_DT, MAX_FRAME_DT } from './config.js';
-import { getArenaById } from './content/arenas.js';
+import { ARENAS, getArenaById } from './content/arenas.js';
 import { createGameLoop } from './engine/loop.js';
 import { createMatchController } from './engine/match.js';
 import { createInputManager } from './engine/input.js';
@@ -8,6 +8,15 @@ import { createOnlineManager } from './engine/online.js';
 import { loadSettings, saveSettings } from './engine/storage.js';
 import { createSceneRenderer } from './render/renderer.js';
 import { createUiController } from './render/ui.js';
+
+function resolveConcreteArenaId(arenaId, avoidId = '') {
+  if (arenaId && arenaId !== 'random') {
+    return getArenaById(arenaId).id;
+  }
+  const pool = ARENAS.filter((a) => a.id !== avoidId);
+  const src = pool.length > 0 ? pool : ARENAS;
+  return src[Math.floor(Math.random() * src.length)].id;
+}
 
 const canvas = document.getElementById('gl');
 const popupsEl = document.getElementById('popups');
@@ -25,7 +34,10 @@ try {
 
 const initialSettings = loadSettings();
 const match = createMatchController();
-match.setLoadout(initialSettings);
+match.setLoadout({
+  ...initialSettings,
+  arenaId: resolveConcreteArenaId(initialSettings.arenaId)
+});
 
 const input = createInputManager({ touchRoot: touchControlsEl });
 input.applyTouchLayout({
@@ -198,8 +210,9 @@ ui = createUiController(initialSettings, {
     sceneRenderer.clearVfx();
     guestLatestInput = { left: false, right: false, up: false, down: false, action: false, combo: false };
     pendingNetEvents = [];
-    match.startMatch(cfg);
-    audio.setTheme(getArenaById(cfg.arenaId).bgmTheme);
+    const concreteArenaId = resolveConcreteArenaId(cfg.arenaId, match.state.arenaId);
+    match.startMatch({ ...cfg, arenaId: concreteArenaId });
+    audio.setTheme(getArenaById(concreteArenaId).bgmTheme);
     syncPauseAndInputLock();
     ui.updateFromMatch(match.state);
     syncFocusForState();
@@ -210,7 +223,7 @@ ui = createUiController(initialSettings, {
         rallyRule: cfg.rallyRule,
         leftCharId: cfg.leftCharId,
         rightCharId: cfg.rightCharId,
-        arenaId: cfg.arenaId,
+        arenaId: concreteArenaId,
         ballId: cfg.ballId
       });
     }
@@ -224,7 +237,8 @@ ui = createUiController(initialSettings, {
       arenaId: cfg.arenaId,
       ballId: cfg.ballId
     });
-    match.setLoadout(cfg);
+    const concreteArenaId = resolveConcreteArenaId(cfg.arenaId, cfg.arenaId === 'random' ? match.state.arenaId : '');
+    match.setLoadout({ ...cfg, arenaId: concreteArenaId });
     const net = online.getState();
     if (net.connected && net.role === 'guest') {
       online.sendGuestChar(cfg.rightCharId);
@@ -233,7 +247,7 @@ ui = createUiController(initialSettings, {
         winScore: cfg.winScore,
         rallyRule: cfg.rallyRule,
         leftCharId: cfg.leftCharId,
-        arenaId: cfg.arenaId,
+        arenaId: concreteArenaId,
         ballId: cfg.ballId
       });
     }
@@ -244,7 +258,7 @@ ui = createUiController(initialSettings, {
       rallyRule: cfg.rallyRule,
       leftCharId: cfg.leftCharId,
       rightCharId: cfg.rightCharId,
-      arenaId: cfg.arenaId,
+      arenaId: resolveConcreteArenaId(cfg.arenaId),
       ballId: cfg.ballId
     });
   },
@@ -297,7 +311,12 @@ ui = createUiController(initialSettings, {
     audio.unlock();
     ui.closeSettings();
     sceneRenderer.clearVfx();
+    if (ui.getCurrentSettings().arenaId === 'random') {
+      const nextArena = resolveConcreteArenaId('random', match.state.arenaId);
+      match.setLoadout({ arenaId: nextArena });
+    }
     match.restartMatch();
+    audio.setTheme(getArenaById(match.state.arenaId).bgmTheme);
     syncPauseAndInputLock();
     ui.updateFromMatch(match.state);
     syncFocusForState();

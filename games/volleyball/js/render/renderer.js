@@ -303,6 +303,8 @@ export function createSceneRenderer(canvas, popupContainer) {
   let currentBallId = '';
 
   const vfx = createVfxManager(scene, popupContainer);
+  const offscreenBallEl = document.getElementById('ball-offscreen-indicator');
+  const tmpBallProj = new THREE.Vector3();
 
   const animTimers = {
     left: { hitFlash: 0, comboFlash: 0, landTimer: 0 },
@@ -312,16 +314,19 @@ export function createSceneRenderer(canvas, popupContainer) {
   let shakeIntensity = 0;
   let trailTimer = 0;
   let isPortraitView = false;
-  let targetCamFov = 36;
-  let targetCamZ = 14.5;
-  let targetBaseCamY = 4.25;
-  let targetLookY = 2.20;
-  let currentLookY = 2.20;
+  let targetCamFov = 38;
+  let targetCamZ = 16.4;
+  let targetBaseCamY = 5.35;
+  let targetLookY = 4.55;
+  let camBaseX = 0;
+  let camBaseY = 5.35;
+  let camBaseZ = 16.4;
+  let currentLookY = 4.55;
   let currentLookX = 0;
   let initializedView = false;
 
   function addShake(amount) {
-    shakeIntensity = Math.min(0.5, shakeIntensity + amount);
+    shakeIntensity = Math.min(0.42, shakeIntensity + amount);
   }
 
   function setCharacters(leftCharDef, rightCharDef) {
@@ -505,18 +510,16 @@ export function createSceneRenderer(canvas, popupContainer) {
         vfx.spawnPopup(cam, ev.x, ev.y + 1.0, `⚡ ${ev.combo.name}!`, 'combo');
       } else if (ev.type === 'combo_hit') {
         animTimers[ev.playerId].comboFlash = 0.42;
-        addShake(0.38);
+        addShake(0.26);
         vfx.spawnComboBurst(ev.x, ev.y, ev.colorPrimary, ev.colorSecondary, ev.archetype);
         vfx.spawnPopup(cam, ev.x, ev.y + 0.9, `🔥 ${ev.comboName}`, 'combo');
       } else if (ev.type === 'ball_hit' && ev.strikeDir !== 'combo') {
         animTimers[ev.playerId].hitFlash = 0.16;
         if (ev.isStrike) {
-          addShake(0.28);
           vfx.spawnParticles(ev.x, ev.y, 0, 0xfde047, 16, 6.8, 3.0, 0.48);
           vfx.spawnRing(ev.x, ev.y, 0.2, 0xfde047, 3.0, 0);
           vfx.spawnPopup(cam, ev.x, ev.y + 0.8, '⚡ ĐẬP BÓNG!', 'combo');
         } else {
-          addShake(0.06);
           vfx.spawnParticles(ev.x, ev.y, 0, 0xffffff, 8, 3.8, 1.9, 0.32);
           vfx.spawnRing(ev.x, ev.y, 0.15, 0x7dd3fc, 1.9, 0);
         }
@@ -525,7 +528,6 @@ export function createSceneRenderer(canvas, popupContainer) {
       } else if (ev.type === 'ground_bounce') {
         vfx.spawnParticles(ev.x, 0.12, 0, 0xf6d37c, 9, 3.2, 1.6, 0.35);
       } else if (ev.type === 'ground_score') {
-        addShake(0.28);
         vfx.spawnParticles(ev.x, 0.18, 0, 0xf6d37c, 20, 5.8, 2.8, 0.50);
         vfx.spawnRing(ev.x, 0.07, 0, 0xef4444, 3.1);
         vfx.spawnPopup(cam, ev.x, 2.1, '+1 ĐIỂM!', 'combo');
@@ -686,19 +688,23 @@ export function createSceneRenderer(canvas, popupContainer) {
       cam.updateProjectionMatrix();
     }
 
-    cam.position.z += (targetCamZ - cam.position.z) * camBlend;
+    camBaseZ += (targetCamZ - camBaseZ) * camBlend;
 
-    const visibleHalfW = cam.position.z * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect;
+    const visibleHalfW = camBaseZ * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect;
     const maxPan = Math.max(0, COURT_HALF_W + 0.55 - visibleHalfW);
-    const panWeight = isPortraitView ? 0.52 : 0.14;
-    const targetCamX = Math.max(-maxPan, Math.min(maxPan, phys.ball.x * panWeight));
-    const targetCamY = targetBaseCamY + Math.max(0, (phys.ball.y - 4.4) * (isPortraitView ? 0.08 : 0.10));
+    const targetCamX = isPortraitView
+      ? Math.max(-maxPan, Math.min(maxPan, phys.ball.x * 0.52))
+      : 0;
+    const targetCamY = isPortraitView
+      ? targetBaseCamY + Math.max(0, (phys.ball.y - 4.4) * 0.08)
+      : targetBaseCamY;
 
-    cam.position.x += (targetCamX - cam.position.x) * Math.min(1, camDt * 5.0);
-    cam.position.y += (targetCamY - cam.position.y) * Math.min(1, camDt * 5.0);
+    const camTrackSpeed = isPortraitView ? Math.min(1, camDt * 5.0) : camBlend;
+    camBaseX += (targetCamX - camBaseX) * camTrackSpeed;
+    camBaseY += (targetCamY - camBaseY) * camTrackSpeed;
 
-    const targetLookX = isPortraitView ? targetCamX * 0.85 : phys.ball.x * 0.10;
-    currentLookX += (targetLookX - currentLookX) * Math.min(1, camDt * 5.5);
+    const targetLookX = isPortraitView ? targetCamX * 0.85 : 0;
+    currentLookX += (targetLookX - currentLookX) * (isPortraitView ? Math.min(1, camDt * 5.5) : camBlend);
     currentLookY += (targetLookY - currentLookY) * camBlend;
 
     let shakeX = 0;
@@ -706,18 +712,36 @@ export function createSceneRenderer(canvas, popupContainer) {
     if (dt > 0 && shakeIntensity > 0.001) {
       shakeX = (Math.random() - 0.5) * shakeIntensity;
       shakeY = (Math.random() - 0.5) * shakeIntensity;
-      shakeIntensity *= Math.pow(0.03, dt);
+      shakeIntensity *= Math.pow(0.004, dt);
     } else if (dt > 0) {
       shakeIntensity = 0;
     }
 
-    cam.lookAt(currentLookX + shakeX, currentLookY + shakeY, 0);
+    cam.position.set(camBaseX + shakeX, camBaseY + shakeY, camBaseZ);
+    cam.lookAt(currentLookX + shakeX * 0.3, currentLookY + shakeY * 0.3, 0);
+    cam.updateMatrixWorld();
+
+    if (offscreenBallEl) {
+      if (matchState.phase === 'playing') {
+        tmpBallProj.set(renderBallX, renderBallY + BALL_R * 0.4, 0.28).project(cam);
+        if (tmpBallProj.y > 0.94) {
+          const px = Math.max(36, Math.min(window.innerWidth - 36, (tmpBallProj.x * 0.5 + 0.5) * window.innerWidth));
+          offscreenBallEl.style.display = 'block';
+          offscreenBallEl.style.left = `${px}px`;
+        } else {
+          offscreenBallEl.style.display = 'none';
+        }
+      } else {
+        offscreenBallEl.style.display = 'none';
+      }
+    }
   }
 
   function resize(immediate = !initializedView) {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const maxDpr = graphicsQuality === 'low' ? 1 : 2;
+    const isSmallTouch = Math.min(w, h) <= 560;
+    const maxDpr = graphicsQuality === 'low' ? 1 : (isSmallTouch ? 1.75 : 2);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     renderer.setSize(w, h, false);
     const asp = w / Math.max(1, h);
@@ -734,21 +758,25 @@ export function createSceneRenderer(canvas, popupContainer) {
       targetBaseCamY = 4.65;
       targetLookY = 2.55;
     } else {
-      // Dedicated Wide Landscape Mode: expand full court horizontally across available screen width
-      targetCamFov = asp > 1.85 ? 34 : 36;
+      // Dedicated Steady Full-Height Landscape Mode (6.5"-6.9" Pro Max / Air + Desktop)
+      targetCamFov = 38;
       const halfTanV = Math.tan((targetCamFov * Math.PI) / 360);
       const halfTanH = halfTanV * Math.max(0.5, asp);
-      const neededHalfW = COURT_HALF_W + 0.30;
-      targetCamZ = Math.max(11.6, neededHalfW / halfTanH, 4.10 / halfTanV);
-      targetBaseCamY = 4.25;
-      targetLookY = 2.20;
+      const neededHalfW = COURT_HALF_W + 0.35;
+      const neededHalfH = 5.65;
+      targetCamZ = Math.max(15.2, neededHalfW / halfTanH, neededHalfH / halfTanV);
+      targetBaseCamY = 5.35;
+      targetLookY = 4.55;
     }
 
     if (immediate) {
       cam.fov = targetCamFov;
-      cam.position.y = targetBaseCamY;
-      cam.position.z = targetCamZ;
+      camBaseX = 0;
+      camBaseY = targetBaseCamY;
+      camBaseZ = targetCamZ;
+      currentLookX = 0;
       currentLookY = targetLookY;
+      cam.position.set(camBaseX, camBaseY, camBaseZ);
       cam.lookAt(currentLookX, currentLookY, 0);
       initializedView = true;
     }
@@ -762,6 +790,7 @@ export function createSceneRenderer(canvas, popupContainer) {
   function clearVfx() {
     vfx.clear();
     shakeIntensity = 0;
+    if (offscreenBallEl) offscreenBallEl.style.display = 'none';
     animTimers.left = { hitFlash: 0, comboFlash: 0, landTimer: 0 };
     animTimers.right = { hitFlash: 0, comboFlash: 0, landTimer: 0 };
   }

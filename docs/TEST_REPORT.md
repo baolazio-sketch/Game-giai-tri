@@ -8,6 +8,14 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Combo-Only Shake, Landscape 956×440 & Sân Ngẫu nhiên Mặc định (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5 với mặc định `arenaId: 'random'`, `node --check`):** **PASS 100%**.
+- **Trình duyệt thật (`1280×800`, `956×440` Landscape iPhone 17 Pro Max, `390×844` Portrait, `0` console error):**
+  - **Landscape `956×440`**: Nhân vật cân đối ~15% chiều cao, khoảng không trên lưới thoáng rộng thấy trọn bóng bổng, toàn bộ sân phủ kín chiều ngang không viền đen, bật `+10 Combo` + `KeyQ` tung chiêu chạy mượt (**PASS**).
+  - **Sân mặc định Ngẫu nhiên & Ẩn bảng chọn**: `#arena-picker-panel` ẩn mặc định (`isVisible: false`), bấm `🏟️ Chọn sân ▾` mở đủ 8 sân và cập nhật tóm tắt `#arena-summary` chuẩn, bấm `🎲 Ngẫu nhiên` kích hoạt lại chế độ đổi sân mỗi trận (`Nhà Thi Đấu` / ngẫu nhiên), **0** tràn ngang (`956×440` & `390×844`) (**PASS**).
+
+---
+
 ## Báo cáo Kiểm thử Tối ưu UI Portrait/Landscape, Bóng 2×, Touch iOS & Home Icon Tháp Bánh (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5 với `BALL_R = 0.88`, `node --check`, `IOS_GHOST_TOUCH_UNIT_VERIFIED_OK`):** **PASS 100%**.
 - **Trình duyệt thật (`390×844` Portrait ↔ `844×390` Landscape & `1280×800`, `0` console error):**
