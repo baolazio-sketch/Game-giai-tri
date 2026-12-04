@@ -4,6 +4,15 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Online Guest Lag Fix — Client Prediction, 20Hz Compact Snapshots & Bitmask Input] — 2026-12-04
+### Thay đổi
+- **Xử lý dứt điểm lỗi lag ở máy người được mời (Guest) trong [main.js](file:///home/antigravity/baolazio-sketch/Game-giai-tri/games/volleyball/js/main.js)**:
+  - **Dự đoán cục bộ 120Hz (`stepGuestPrediction`)**: Máy Guest tự mô phỏng mượt quỹ đạo bóng (trọng lực + bật biên) và phản hồi tức thì `0ms` cho nhân vật của chính mình ngay khi bấm Joykey/Nhảy, đồng thời nội suy mượt (`reconcilePlayer`) theo gói tin chuẩn từ Host thay vì đóng băng rồi giật hình.
+  - **Nén gói tin nhỏ hơn ~80% & chống nghẽn hàng đợi TCP/MQTT**: Nén snapshot dạng mảng rút gọn làm tròn 2 chữ số thập phân kèm số thứ tự `seq` (tự bỏ gói cũ đến trễ), giảm tần suất gửi của Host xuống **20Hz** (`50ms`), và đổi input của Guest sang **bitmask 1 số nguyên (`0..63`) chỉ gửi khi đổi phím** (+ keepalive `10Hz`).
+  - **Giảm tải DOM trên điện thoại Guest**: Giới hạn cập nhật HUD trên máy Guest ở `10Hz` (chỉ cập nhật tức thì khi có điểm/đổi pha) thay vì vẽ lại DOM mỗi gói tin mạng.
+
+---
+
 ## [Retained Room Handshake, Mobile Tab-Wake Reconnect & Auto-Join] — 2026-12-04
 ### Thay đổi
 - **Khắc phục triệt để lỗi không tìm thấy phòng khi đổi app gửi link trên điện thoại (`js/engine/online.js`, `js/main.js`)**:

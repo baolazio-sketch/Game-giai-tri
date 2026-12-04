@@ -1,4 +1,17 @@
-import { FIXED_DT, MAX_FRAME_DT } from './config.js';
+import {
+  FIXED_DT,
+  MAX_FRAME_DT,
+  COURT_HALF_W,
+  GROUND_Y,
+  CEILING_Y,
+  NET_HALF_W,
+  PLAYER_R,
+  BALL_R,
+  BALL_GRAVITY,
+  PLAYER_MAX_SPEED,
+  PLAYER_GRAVITY,
+  JUMP_VELOCITY
+} from './config.js';
 import { ARENAS, getArenaById } from './content/arenas.js';
 import { createGameLoop } from './engine/loop.js';
 import { createMatchController } from './engine/match.js';
@@ -56,104 +69,172 @@ let ui = null;
 let guestLatestInput = { left: false, right: false, up: false, down: false, action: false, combo: false };
 let netSendAcc = 0;
 let pendingNetEvents = [];
+let hostSnapSeq = 0;
+let lastRemoteSnapSeq = -1;
+let lastGuestInputMask = -1;
+let guestInputKeepaliveAcc = 0;
+let guestHudAcc = 0;
+
+function r2(v) {
+  return Math.round((Number(v) || 0) * 100) / 100;
+}
+
+function packInputMask(inp) {
+  return (inp.left ? 1 : 0) |
+    (inp.right ? 2 : 0) |
+    (inp.up ? 4 : 0) |
+    (inp.down ? 8 : 0) |
+    (inp.action ? 16 : 0) |
+    (inp.combo ? 32 : 0);
+}
+
+function unpackInputMask(m) {
+  if (m && typeof m === 'object') return m;
+  const n = Number(m) || 0;
+  return {
+    left: Boolean(n & 1),
+    right: Boolean(n & 2),
+    up: Boolean(n & 4),
+    down: Boolean(n & 8),
+    action: Boolean(n & 16),
+    combo: Boolean(n & 32)
+  };
+}
+
+function packPlayer(p) {
+  return [
+    r2(p.x), r2(p.y), r2(p.vx), r2(p.vy),
+    p.onGround ? 1 : 0,
+    r2(p.diveTimer),
+    p.diveDir || 0
+  ];
+}
+
+function reconcilePlayer(localP, arr, isLocalPredicted, hardSnap) {
+  if (!localP || !Array.isArray(arr)) return;
+  const tx = arr[0];
+  const ty = arr[1];
+  const tvx = arr[2];
+  const tvy = arr[3];
+  const dist = Math.hypot(tx - localP.x, ty - localP.y);
+  if (hardSnap || dist > 2.2) {
+    localP.x = tx;
+    localP.y = ty;
+    localP.vx = tvx;
+    localP.vy = tvy;
+  } else {
+    const blend = isLocalPredicted ? 0.28 : 0.55;
+    localP.x += (tx - localP.x) * blend;
+    localP.y += (ty - localP.y) * blend;
+    localP.vx = isLocalPredicted ? (localP.vx * 0.4 + tvx * 0.6) : tvx;
+    localP.vy = isLocalPredicted ? (localP.vy * 0.4 + tvy * 0.6) : tvy;
+  }
+  localP.onGround = Boolean(arr[4]);
+  localP.diveTimer = arr[5];
+  localP.diveDir = arr[6];
+}
 
 function buildSnapshot(s) {
+  hostSnapSeq += 1;
+  const b = s.phys.ball;
   const snap = {
-    mode: s.mode,
-    winScore: s.winScore,
-    rallyRule: s.rallyRule,
-    continuousDuration: s.continuousDuration,
-    leftCharId: s.leftCharId,
-    left2CharId: s.left2CharId,
-    rightCharId: s.rightCharId,
-    right2CharId: s.right2CharId,
-    arenaId: s.arenaId,
-    ballId: s.ballId,
-    phase: s.phase,
-    paused: s.paused,
-    matchTime: s.matchTime,
-    scores: { left: s.scores.left, right: s.scores.right },
-    rallyCount: s.rallyCount,
-    bestRally: s.bestRally,
-    lastPointWinner: s.lastPointWinner,
-    serveSide: s.serveSide,
-    winner: s.winner,
-    winReason: s.winReason,
-    comboEnergy: {
-      left: s.comboEnergy.left,
-      left2: s.comboEnergy.left2 || 0,
-      right: s.comboEnergy.right,
-      right2: s.comboEnergy.right2 || 0
-    },
-    comboCharged: {
-      left: s.comboCharged.left,
-      left2: s.comboCharged.left2 || 0,
-      right: s.comboCharged.right,
-      right2: s.comboCharged.right2 || 0
-    },
-    afk: {
-      left: { timer: s.afk.left.timer, warned: s.afk.left.warned },
-      left2: s.afk.left2 ? { timer: s.afk.left2.timer, warned: s.afk.left2.warned } : { timer: 0, warned: false },
-      right: { timer: s.afk.right.timer, warned: s.afk.right.warned }
-    },
-    phys: {
-      p1: { x: s.phys.p1.x, y: s.phys.p1.y, vx: s.phys.p1.vx, vy: s.phys.p1.vy, onGround: s.phys.p1.onGround, diveTimer: s.phys.p1.diveTimer, diveDir: s.phys.p1.diveDir },
-      p2: { x: s.phys.p2.x, y: s.phys.p2.y, vx: s.phys.p2.vx, vy: s.phys.p2.vy, onGround: s.phys.p2.onGround, diveTimer: s.phys.p2.diveTimer, diveDir: s.phys.p2.diveDir },
-      ball: { x: s.phys.ball.x, y: s.phys.ball.y, vx: s.phys.ball.vx, vy: s.phys.ball.vy, rot: s.phys.ball.rot, isStrike: s.phys.ball.isStrike, comboFx: s.phys.ball.comboFx }
-    }
+    q: hostSnapSeq,
+    m: s.mode,
+    ph: s.phase,
+    pa: s.paused ? 1 : 0,
+    mt: r2(s.matchTime),
+    sc: [s.scores.left, s.scores.right],
+    rc: s.rallyCount,
+    br: s.bestRally,
+    lp: s.lastPointWinner,
+    sv: s.serveSide,
+    w: s.winner,
+    wr: s.winReason,
+    ce: [s.comboEnergy.left, s.comboEnergy.left2 || 0, s.comboEnergy.right, s.comboEnergy.right2 || 0],
+    cc: [r2(s.comboCharged.left), r2(s.comboCharged.left2 || 0), r2(s.comboCharged.right), r2(s.comboCharged.right2 || 0)],
+    af: [
+      r2(s.afk.left.timer), s.afk.left.warned ? 1 : 0,
+      r2(s.afk.left2 ? s.afk.left2.timer : 0), (s.afk.left2 && s.afk.left2.warned) ? 1 : 0,
+      r2(s.afk.right.timer), s.afk.right.warned ? 1 : 0
+    ],
+    p1: packPlayer(s.phys.p1),
+    p2: packPlayer(s.phys.p2),
+    b: [r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), r2(b.rot), b.isStrike ? 1 : 0, b.comboFx || null]
   };
   if (s.mode === 'p2p2v2' && s.phys.p1b && s.phys.p2b) {
-    snap.phys.p1b = { x: s.phys.p1b.x, y: s.phys.p1b.y, vx: s.phys.p1b.vx, vy: s.phys.p1b.vy, onGround: s.phys.p1b.onGround, diveTimer: s.phys.p1b.diveTimer, diveDir: s.phys.p1b.diveDir };
-    snap.phys.p2b = { x: s.phys.p2b.x, y: s.phys.p2b.y, vx: s.phys.p2b.vx, vy: s.phys.p2b.vy, onGround: s.phys.p2b.onGround, diveTimer: s.phys.p2b.diveTimer, diveDir: s.phys.p2b.diveDir };
+    snap.p1b = packPlayer(s.phys.p1b);
+    snap.p2b = packPlayer(s.phys.p2b);
   }
   return snap;
 }
 
 function applyRemoteSnapshot(snap, events) {
-  const s = match.state;
-  s.mode = snap.mode;
-  s.winScore = snap.winScore;
-  if (snap.rallyRule) s.rallyRule = snap.rallyRule;
-  if (typeof snap.continuousDuration === 'number') s.continuousDuration = snap.continuousDuration;
-  s.leftCharId = snap.leftCharId;
-  if (snap.left2CharId) s.left2CharId = snap.left2CharId;
-  s.rightCharId = snap.rightCharId;
-  if (snap.right2CharId) s.right2CharId = snap.right2CharId;
-  s.arenaId = snap.arenaId;
-  s.ballId = snap.ballId;
-  s.phase = snap.phase;
-  s.paused = snap.paused;
-  if (typeof snap.matchTime === 'number') s.matchTime = snap.matchTime;
-  s.scores.left = snap.scores.left;
-  s.scores.right = snap.scores.right;
-  s.rallyCount = snap.rallyCount;
-  s.bestRally = snap.bestRally;
-  s.lastPointWinner = snap.lastPointWinner;
-  s.serveSide = snap.serveSide;
-  s.winner = snap.winner;
-  s.winReason = snap.winReason;
-  s.comboEnergy.left = snap.comboEnergy.left;
-  s.comboEnergy.left2 = snap.comboEnergy.left2 || 0;
-  s.comboEnergy.right = snap.comboEnergy.right;
-  s.comboEnergy.right2 = snap.comboEnergy.right2 || 0;
-  s.comboCharged.left = snap.comboCharged.left;
-  s.comboCharged.left2 = snap.comboCharged.left2 || 0;
-  s.comboCharged.right = snap.comboCharged.right;
-  s.comboCharged.right2 = snap.comboCharged.right2 || 0;
-  s.afk.left.timer = snap.afk.left.timer;
-  s.afk.left.warned = snap.afk.left.warned;
-  if (snap.afk.left2 && s.afk.left2) {
-    s.afk.left2.timer = snap.afk.left2.timer;
-    s.afk.left2.warned = snap.afk.left2.warned;
+  if (!snap || typeof snap !== 'object') return;
+  if (typeof snap.q === 'number') {
+    if (snap.q <= lastRemoteSnapSeq && lastRemoteSnapSeq - snap.q < 500) {
+      return; // Drop out-of-order stale packet
+    }
+    lastRemoteSnapSeq = snap.q;
   }
-  s.afk.right.timer = snap.afk.right.timer;
-  s.afk.right.warned = snap.afk.right.warned;
 
-  Object.assign(s.phys.p1, snap.phys.p1);
-  Object.assign(s.phys.p2, snap.phys.p2);
-  if (snap.phys.p1b && s.phys.p1b) Object.assign(s.phys.p1b, snap.phys.p1b);
-  if (snap.phys.p2b && s.phys.p2b) Object.assign(s.phys.p2b, snap.phys.p2b);
-  Object.assign(s.phys.ball, snap.phys.ball);
+  const s = match.state;
+  const prevPhase = s.phase;
+  const prevScoreL = s.scores.left;
+  const prevScoreR = s.scores.right;
+
+  s.mode = snap.m;
+  s.phase = snap.ph;
+  s.paused = Boolean(snap.pa);
+  s.matchTime = snap.mt;
+  s.scores.left = snap.sc[0];
+  s.scores.right = snap.sc[1];
+  s.rallyCount = snap.rc;
+  s.bestRally = snap.br;
+  s.lastPointWinner = snap.lp;
+  s.serveSide = snap.sv;
+  s.winner = snap.w;
+  s.winReason = snap.wr;
+
+  s.comboEnergy.left = snap.ce[0];
+  s.comboEnergy.left2 = snap.ce[1];
+  s.comboEnergy.right = snap.ce[2];
+  s.comboEnergy.right2 = snap.ce[3];
+  s.comboCharged.left = snap.cc[0];
+  s.comboCharged.left2 = snap.cc[1];
+  s.comboCharged.right = snap.cc[2];
+  s.comboCharged.right2 = snap.cc[3];
+
+  s.afk.left.timer = snap.af[0];
+  s.afk.left.warned = Boolean(snap.af[1]);
+  if (s.afk.left2) {
+    s.afk.left2.timer = snap.af[2];
+    s.afk.left2.warned = Boolean(snap.af[3]);
+  }
+  s.afk.right.timer = snap.af[4];
+  s.afk.right.warned = Boolean(snap.af[5]);
+
+  const hardSnap = prevPhase !== s.phase || s.phase === 'serve_ready';
+  const is2v2 = s.mode === 'p2p2v2';
+  reconcilePlayer(s.phys.p1, snap.p1, false, hardSnap);
+  reconcilePlayer(s.phys.p2, snap.p2, !is2v2, hardSnap);
+  if (snap.p1b && s.phys.p1b) reconcilePlayer(s.phys.p1b, snap.p1b, is2v2, hardSnap);
+  if (snap.p2b && s.phys.p2b) reconcilePlayer(s.phys.p2b, snap.p2b, false, hardSnap);
+
+  const b = s.phys.ball;
+  const ba = snap.b;
+  const ballDist = Math.hypot(ba[0] - b.x, ba[1] - b.y);
+  if (hardSnap || ballDist > 2.4) {
+    b.x = ba[0];
+    b.y = ba[1];
+  } else {
+    b.x += (ba[0] - b.x) * 0.58;
+    b.y += (ba[1] - b.y) * 0.58;
+  }
+  b.vx = ba[2];
+  b.vy = ba[3];
+  b.rot = ba[4];
+  b.isStrike = Boolean(ba[5]);
+  b.comboFx = ba[6];
 
   if (events && events.length > 0) {
     sceneRenderer.handleEvents(events);
@@ -162,7 +243,15 @@ function applyRemoteSnapshot(snap, events) {
   if (s.phase === 'match_over') {
     syncPauseAndInputLock();
   }
-  ui.updateFromMatch(s);
+
+  const urgentUi = prevPhase !== s.phase ||
+    prevScoreL !== s.scores.left ||
+    prevScoreR !== s.scores.right ||
+    (events && events.length > 0);
+  if (urgentUi || guestHudAcc >= 0.1) {
+    guestHudAcc = 0;
+    ui.updateFromMatch(s);
+  }
 }
 
 const online = createOnlineManager({
@@ -176,8 +265,8 @@ const online = createOnlineManager({
     if (ui) ui.syncGuestLoadout(patch);
   },
   onGuestInput(inp) {
-    if (inp && typeof inp === 'object') {
-      guestLatestInput = inp;
+    if (typeof inp === 'number' || (inp && typeof inp === 'object')) {
+      guestLatestInput = unpackInputMask(inp);
     }
   },
   onHostWelcome(loadout) {
@@ -189,6 +278,9 @@ const online = createOnlineManager({
   onMatchStart(loadout) {
     audio.unlock();
     sceneRenderer.clearVfx();
+    lastRemoteSnapSeq = -1;
+    lastGuestInputMask = -1;
+    guestHudAcc = 0;
     match.startMatch({ ...loadout, mode: loadout?.mode === 'p2p2v2' ? 'p2p2v2' : 'p2p' });
     audio.setTheme(getArenaById(loadout.arenaId).bgmTheme);
     syncPauseAndInputLock();
@@ -242,6 +334,7 @@ ui = createUiController(initialSettings, {
       ballId: cfg.ballId
     });
     sceneRenderer.clearVfx();
+    hostSnapSeq = 0;
     guestLatestInput = { left: false, right: false, up: false, down: false, action: false, combo: false };
     pendingNetEvents = [];
     const concreteArenaId = resolveConcreteArenaId(cfg.arenaId, match.state.arenaId);
@@ -404,6 +497,7 @@ ui = createUiController(initialSettings, {
     audio.unlock();
     ui.closeSettings();
     sceneRenderer.clearVfx();
+    hostSnapSeq = 0;
     if (ui.getCurrentSettings().arenaId === 'random') {
       const nextArena = resolveConcreteArenaId('random', match.state.arenaId);
       match.setLoadout({ arenaId: nextArena });
@@ -468,6 +562,55 @@ if (invitedRoom) {
 
 let hudSyncAcc = 0;
 
+function stepGuestPrediction(s, localInput, dt) {
+  if (s.paused || s.phase === 'menu' || s.phase === 'match_over') return;
+  const phys = s.phys;
+  const is2v2 = s.mode === 'p2p2v2';
+
+  // Instant 0ms local prediction for Guest's own character
+  const myP = is2v2 ? phys.p1b : phys.p2;
+  if (myP) {
+    const moveDir = (localInput.right ? 1 : 0) - (localInput.left ? 1 : 0);
+    myP.vx = moveDir * PLAYER_MAX_SPEED;
+    if (localInput.up && myP.onGround) {
+      myP.vy = JUMP_VELOCITY;
+      myP.onGround = false;
+    }
+  }
+
+  const players = is2v2 && phys.p1b && phys.p2b
+    ? [phys.p1, phys.p1b, phys.p2, phys.p2b]
+    : [phys.p1, phys.p2];
+
+  for (const p of players) {
+    const minX = p.side < 0 ? (-COURT_HALF_W + PLAYER_R) : (NET_HALF_W + PLAYER_R + 0.08);
+    const maxX = p.side < 0 ? (-NET_HALF_W - PLAYER_R - 0.08) : (COURT_HALF_W - PLAYER_R);
+    p.x = Math.max(minX, Math.min(maxX, p.x + p.vx * dt));
+    if (!p.onGround || p.vy > 0) {
+      p.vy -= PLAYER_GRAVITY * dt;
+      p.y += p.vy * dt;
+      if (p.y <= GROUND_Y + PLAYER_R) {
+        p.y = GROUND_Y + PLAYER_R;
+        p.vy = 0;
+        p.onGround = true;
+      }
+    }
+  }
+
+  // Smooth ballistic extrapolation for the ball between Host snapshots
+  if (s.phase === 'playing' || s.phase === 'point_scored') {
+    const b = phys.ball;
+    b.vy -= BALL_GRAVITY * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.rot += (b.vx ? -b.vx * 1.4 : 0) * dt;
+    if (b.x < -COURT_HALF_W + BALL_R) { b.x = -COURT_HALF_W + BALL_R; b.vx = Math.abs(b.vx) * 0.85; }
+    if (b.x > COURT_HALF_W - BALL_R) { b.x = COURT_HALF_W - BALL_R; b.vx = -Math.abs(b.vx) * 0.85; }
+    if (b.y > CEILING_Y - BALL_R) { b.y = CEILING_Y - BALL_R; b.vy = -Math.abs(b.vy) * 0.8; }
+    if (b.y < GROUND_Y + BALL_R) { b.y = GROUND_Y + BALL_R; b.vy = Math.abs(b.vy) * 0.7; }
+  }
+}
+
 loop = createGameLoop({
   fixedDt: FIXED_DT,
   maxFrameDt: MAX_FRAME_DT,
@@ -475,13 +618,17 @@ loop = createGameLoop({
     const net = online.getState();
     const isOnlineMatch = match.state.mode === 'p2p' || match.state.mode === 'p2p2v2';
 
-    // P2P Guest sends local inputs & waits for authoritative Host snapshots
+    // Guest: run smooth 120Hz local prediction + send compact input bitmask ONLY on change (or 10Hz keepalive)
     if (isOnlineMatch && net.role === 'guest') {
-      netSendAcc += dt;
-      if (netSendAcc >= 1 / 45) {
-        netSendAcc = 0;
-        const { p1 } = input.readInputs('ai');
-        online.sendGuestInput(p1);
+      const { p1 } = input.readInputs('ai');
+      stepGuestPrediction(match.state, p1, dt);
+      guestHudAcc += dt;
+      guestInputKeepaliveAcc += dt;
+      const mask = packInputMask(p1);
+      if (mask !== lastGuestInputMask || guestInputKeepaliveAcc >= 0.1) {
+        lastGuestInputMask = mask;
+        guestInputKeepaliveAcc = 0;
+        online.sendGuestInput(mask);
       }
       return;
     }
@@ -510,7 +657,11 @@ loop = createGameLoop({
 
     if (isOnlineMatch && net.role === 'host') {
       netSendAcc += dt;
-      if (netSendAcc >= 1 / 36 || pendingNetEvents.length > 0) {
+      const hasCriticalEvent = pendingNetEvents.some((e) =>
+        e.type === 'ground_score' || e.type === 'match_over' || e.type === 'combo_hit'
+      );
+      // Cap Host snapshot rate to 20Hz (50ms) so MQTT relay never builds up TCP bufferbloat
+      if (netSendAcc >= 1 / 20 || hasCriticalEvent) {
         netSendAcc = 0;
         online.sendSnapshot(buildSnapshot(match.state), pendingNetEvents);
         pendingNetEvents = [];
