@@ -673,6 +673,13 @@ canvas#gl {
   flex-wrap: wrap;
 }
 
+.section-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 .side-switch,
 .filter-row {
   display: flex;
@@ -696,6 +703,39 @@ canvas#gl {
   background: var(--gold);
   color: #0f172a;
   border-color: var(--gold);
+}
+
+.mini-random {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.mini-random:hover {
+  border-color: var(--cyan);
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.char-summary {
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #f8fafc;
+  text-align: center;
+}
+
+.char-picker-panel {
+  margin-top: 8px;
+}
+
+.char-picker-panel.hidden {
+  display: none;
+}
+
+.char-picker-panel .side-switch {
+  margin-bottom: 6px;
 }
 
 .char-grid {

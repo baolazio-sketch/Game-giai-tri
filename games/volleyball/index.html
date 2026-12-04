@@ -147,18 +147,31 @@
 
       <div id="char-section">
         <div class="char-header-row">
-          <span class="section-label" style="margin:0">Chọn nhân vật (20 mẫu)</span>
+          <span class="section-label" style="margin:0">Nhân vật (20 mẫu)</span>
+          <div class="section-actions">
+            <button class="mini-tab mini-random" id="btn-random-char" type="button">🎲 Ngẫu nhiên</button>
+            <button class="mini-tab" id="btn-toggle-chars" type="button" aria-expanded="false">👤 Chọn nhân vật ▾</button>
+          </div>
+        </div>
+        <div class="char-summary" id="char-summary">P1: ⚡ Sấm Chớp • P2/Máy: 🔥 Rồng Lửa</div>
+        <div id="char-picker-panel" class="char-picker-panel hidden">
           <div class="side-switch">
             <button class="mini-tab active" data-char-side="left" type="button">P1 (Trái)</button>
             <button class="mini-tab" data-char-side="right" type="button">P2 / Máy (Phải)</button>
           </div>
+          <div class="filter-row" id="char-filter-row"></div>
+          <div class="char-grid" id="char-grid"></div>
         </div>
-        <div class="filter-row" id="char-filter-row"></div>
-        <div class="char-grid" id="char-grid"></div>
         <div class="combo-preview" id="char-combo-preview">⚡ Tuyệt chiêu: Sét Xuyên Mây</div>
       </div>
 
-      <span class="section-label">Chọn Sân đấu (8 sân)</span>
+      <div class="char-header-row">
+        <span class="section-label" style="margin:0">Chọn Sân đấu (8 sân)</span>
+        <div class="section-actions">
+          <button class="mini-tab mini-random" id="btn-random-arena" type="button">🎲 Sân ngẫu nhiên</button>
+          <button class="mini-tab mini-random" id="btn-random-all" type="button">✨ Random Nhân vật &amp; Sân</button>
+        </div>
+      </div>
       <div class="swatch-grid" id="arena-grid"></div>
 
       <span class="section-label">Chọn Loại bóng (8 bóng)</span>

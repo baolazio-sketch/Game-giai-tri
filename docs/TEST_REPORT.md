@@ -8,6 +8,15 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Chọn Ngẫu nhiên & Ẩn/Hiện Nhân vật (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check`):** **PASS 100%**.
+- **Trình duyệt thật (`1280×800` & `390×844`, `0` console error):**
+  - Mặc định `#char-picker-panel` ẩn gọn, `#char-summary` và `#btn-toggle-chars` (`👤 Chọn nhân vật ▾`) hiển thị rõ; bấm mở đủ 20 `.char-card` và đổi thành `👤 Ẩn nhân vật ▴`; bấm lại thu gọn chuẩn (**PASS**).
+  - Bấm `🎲 Ngẫu nhiên` đổi nhân vật trên `#char-summary`, bấm `🎲 Sân ngẫu nhiên` đổi sân active, bấm `✨ Random Nhân vật & Sân` đổi đồng thời cả hai (**PASS**).
+  - Mobile Portrait `390×844`: bố cục gọn gàng, **0** tràn ngang (`width: 390`), **0** console error (**PASS**).
+
+---
+
 ## Báo cáo Kiểm thử Sửa lỗi Liên tục 90s, Nút Quay lại, +20% Nhân vật & Vệt Combo (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check`):** **PASS 100%**.
 - **Trình duyệt thật (`1280×800`, `0` console error):**

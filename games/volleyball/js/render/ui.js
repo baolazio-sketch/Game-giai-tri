@@ -64,6 +64,12 @@ export function createUiController(initialSettings, handlers) {
   const scoreSection = document.getElementById('win-score-section');
   const rallyRuleSection = document.getElementById('rally-rule-section');
   const touchMoveHint = document.querySelector('.touch-move-hint');
+  const charPickerPanel = document.getElementById('char-picker-panel');
+  const charSummary = document.getElementById('char-summary');
+  const btnToggleChars = document.getElementById('btn-toggle-chars');
+  const btnRandomChar = document.getElementById('btn-random-char');
+  const btnRandomArena = document.getElementById('btn-random-arena');
+  const btnRandomAll = document.getElementById('btn-random-all');
   const charFilterRow = document.getElementById('char-filter-row');
   const charGrid = document.getElementById('char-grid');
   const charComboPreview = document.getElementById('char-combo-preview');
@@ -96,6 +102,7 @@ export function createUiController(initialSettings, handlers) {
   const cfg = { ...initialSettings };
   let editingSide = 'left';
   let activeGroup = 'all';
+  let charsExpanded = false;
   let settingsOpen = false;
   let howtoOpen = false;
   let rotateDismissed = false;
@@ -205,10 +212,55 @@ export function createUiController(initialSettings, handlers) {
     updateComboPreview();
   }
 
+  function pickRandomId(items, excludeIds = []) {
+    const pool = items.filter((item) => !excludeIds.includes(item.id));
+    const source = pool.length > 0 ? pool : items;
+    return source[Math.floor(Math.random() * source.length)].id;
+  }
+
+  function syncCharPickerVisibility() {
+    if (charPickerPanel) {
+      charPickerPanel.classList.toggle('hidden', !charsExpanded);
+    }
+    if (btnToggleChars) {
+      btnToggleChars.textContent = charsExpanded ? '👤 Ẩn nhân vật ▴' : '👤 Chọn nhân vật ▾';
+      btnToggleChars.setAttribute('aria-expanded', String(charsExpanded));
+      btnToggleChars.classList.toggle('active', charsExpanded);
+    }
+  }
+
   function updateComboPreview() {
     const ch = getCharacterById(editingSide === 'left' ? cfg.leftCharId : cfg.rightCharId);
     const sideLabel = editingSide === 'left' ? 'P1' : 'P2/AI';
     charComboPreview.textContent = `${sideLabel}: ${ch.badge} ${ch.name} • Tuyệt chiêu: ${ch.combo.name}`;
+    if (charSummary) {
+      const leftChar = getCharacterById(cfg.leftCharId);
+      const rightChar = getCharacterById(cfg.rightCharId);
+      charSummary.textContent = `P1: ${leftChar.badge} ${leftChar.name}  •  P2/Máy: ${rightChar.badge} ${rightChar.name}`;
+    }
+  }
+
+  function randomizeCharacters() {
+    if (cfg.mode === 'p2p' && p2pRole === 'guest') {
+      cfg.rightCharId = pickRandomId(CHARACTERS, [cfg.rightCharId]);
+    } else if (cfg.mode === 'p2p' && p2pRole === 'host') {
+      cfg.leftCharId = pickRandomId(CHARACTERS, [cfg.leftCharId]);
+    } else if (charsExpanded) {
+      if (editingSide === 'left') {
+        cfg.leftCharId = pickRandomId(CHARACTERS, [cfg.leftCharId]);
+      } else {
+        cfg.rightCharId = pickRandomId(CHARACTERS, [cfg.rightCharId]);
+      }
+    } else {
+      cfg.leftCharId = pickRandomId(CHARACTERS, [cfg.leftCharId]);
+      cfg.rightCharId = pickRandomId(CHARACTERS, [cfg.rightCharId, cfg.leftCharId]);
+    }
+    renderCharacterGrid();
+  }
+
+  function randomizeArena() {
+    cfg.arenaId = pickRandomId(ARENAS, [cfg.arenaId]);
+    renderArenaAndBallGrids();
   }
 
   function renderSwatchGrid(container, items, selectedId, onPick) {
@@ -399,9 +451,41 @@ export function createUiController(initialSettings, handlers) {
     if (handlers.onP2pJoin) handlers.onP2pJoin(p2pCodeInput.value, cfg.rightCharId);
   });
 
+  if (btnToggleChars) {
+    btnToggleChars.addEventListener('click', () => {
+      charsExpanded = !charsExpanded;
+      syncCharPickerVisibility();
+    });
+  }
+
+  if (btnRandomChar) {
+    btnRandomChar.addEventListener('click', () => {
+      randomizeCharacters();
+      handlers.onLoadoutPreview(cfg);
+    });
+  }
+
+  if (btnRandomArena) {
+    btnRandomArena.addEventListener('click', () => {
+      randomizeArena();
+      handlers.onLoadoutPreview(cfg);
+    });
+  }
+
+  if (btnRandomAll) {
+    btnRandomAll.addEventListener('click', () => {
+      randomizeCharacters();
+      if (!(cfg.mode === 'p2p' && p2pRole === 'guest')) {
+        randomizeArena();
+      }
+      handlers.onLoadoutPreview(cfg);
+    });
+  }
+
   syncModeDiffScoreUI();
   renderCharacterFilters();
   renderCharacterGrid();
+  syncCharPickerVisibility();
   renderArenaAndBallGrids();
   syncSettingsUI();
 

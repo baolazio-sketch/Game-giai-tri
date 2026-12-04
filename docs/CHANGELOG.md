@@ -4,6 +4,13 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Random Picker & Default-Collapsed Character Grid] — 2026-12-04
+### Thay đổi
+- **Ẩn danh sách nhân vật mặc định (`games/volleyball/index.html`, `css/style.css`, `js/render/ui.js`)**: `#char-picker-panel` mặc định ẩn gọn (`charsExpanded = false`), thay bằng thanh tóm tắt `#char-summary` hiển thị nhân vật P1 & P2/Máy và nút `#btn-toggle-chars` (`👤 Chọn nhân vật ▾` / `👤 Ẩn nhân vật ▴`) để mở/đóng danh sách 20 nhân vật khi cần.
+- **Chọn ngẫu nhiên nhân vật & sân đấu (`index.html`, `css/style.css`, `js/render/ui.js`)**: Bổ sung 3 nút nhanh: **🎲 Ngẫu nhiên** (đổi ngẫu nhiên nhân vật — tôn trọng vai trò Host/Guest khi chơi Online P2P), **🎲 Sân ngẫu nhiên**, và **✨ Random Nhân vật & Sân**.
+
+---
+
 ## [Bugfixes, +20% Chibi, Elemental Combo Trail & Hub Back] — 2026-12-04
 ### Thay đổi
 - **Sửa chọn luật `⚡ Liên tục 90s` cho cả Máy (AI) & Online P2P (`js/render/ui.js`, `js/main.js`)**: Luôn cho phép bấm `⚡ Liên tục 90s` ở mọi chế độ (tự chuyển từ Luyện tập sang 1P vs Máy nếu cần) và đồng bộ `rallyRule` ngay khi chủ phòng đổi luật hoặc chơi lại ở Online P2P.
