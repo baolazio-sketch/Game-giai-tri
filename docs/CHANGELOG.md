@@ -4,6 +4,29 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Phase 1] — 2026-12-04 — Gameplay Foundation (Arcade Volleyball 3D)
+### Thay đổi
+- Thay thế prototype đơn khối cũ bằng kiến trúc module ES6 sạch trong `games/volleyball/`:
+  - `js/config.js`: Tập trung toàn bộ thông số sân, hitbox (`PLAYER_R = 0.72`, `BALL_R = 0.50`), động lực học nhân vật/bóng, chống kẹt và preset cú đánh xác định (không random).
+  - `js/engine/loop.js`: Fixed-timestep accumulator `120Hz` (`FIXED_DT = 1/120`, clamp `MAX_FRAME_DT = 0.05`) độc lập FPS màn hình; dừng hoàn toàn accumulator khi Pause.
+  - `js/engine/physics.js`: Vật lý thuần không phụ thuộc DOM/Three.js — swept sub-stepped collision (`SUBSTEP_MAX_DIST = 0.17`), va chạm lưới bo tròn có nudge chống cân bằng đỉnh lưới, giới hạn sàn/tường/trần (kể cả sau khi đẩy bóng khỏi người chơi), anti-double-hit cooldown (`0.11s`), coyote time/jump buffer, dive cứu bóng và cơ chế anti-stuck (`STUCK_TIME_LIMIT = 0.55s`).
+  - `js/engine/match.js`: Máy trạng thái trận đấu (`menu → serve_ready → playing → point_scored → match_over`), ghi điểm mục tiêu `5 / 10 / 15`, **Practice Mode** bóng nảy tự nhiên không kết thúc trận, kèm AI sparring cơ bản cho Phase 1.
+  - `js/engine/input.js`: Nhận phím 1P/2P cùng máy, đa điểm chạm theo `pointerId`, tự reset trạng thái phím khi `blur` / `visibilitychange` / Pause / Menu.
+  - `js/engine/audio.js`: Bộ tổng hợp Web Audio có rate-limit chống chồng tiếng.
+  - `js/render/vfx.js`: Object-pooled VFX dùng `InstancedMesh` (220 hạt), 16 shockwave ring và 14 vệt bóng tái sử dụng — không cấp phát mesh/material mới khi đánh bóng.
+  - `js/render/renderer.js`: Sân bãi biển 3D, lưới 3D khớp thông số vật lý, bóng đổ tiếp xúc mặt đất, nhân vật chibi mẫu tách biệt khỏi hitbox, đóng băng toàn bộ animation/VFX khi Pause, và căn chỉnh góc nhìn lượng giác (FOV 50° trên màn hình dọc) để hiển thị trọn sân trên điện thoại.
+  - `js/render/ui.js`, `css/style.css`, `index.html`, `js/main.js`: Menu chọn chế độ (có nút `← Về Menu chính` hiển thị trực tiếp), HUD tỷ số/rally, thanh topbar gọn 1 hàng trên mobile, Menu Pause, màn hình Thắng/Thua và cụm nút cảm ứng tách rõ Lên/Xuống.
+- Thêm bộ test tự động headless `games/volleyball/tests/physics.test.mjs` (6 nhóm test độc lập).
+- Gỡ bỏ `PeerJS` ở giai đoạn đầu theo định hướng Master Brief v1.0.
+
+### Chưa triển khai (thuộc các Phase sau)
+- Phase 2: Polish điều khiển multi-touch tùy chỉnh vị trí/kích thước, nâng cấp AI 3 cấp (Easy/Normal/Hard), bộ đếm AFK 10 giây (cảnh báo giây thứ 7).
+- Phase 3: Hệ thống 8 trạng thái animation & 3–5 → 20 nhân vật chibi.
+- Phase 4: Hệ thống năng lượng Combo 0–10 và 20 hiệu ứng combo cân bằng.
+- Phase 5–7: Mở rộng 5–10 sân/bóng, BGM + âm lượng, lưu cài đặt cục bộ (`localStorage`), tối ưu đồ họa Low/High.
+
+---
+
 ## [Phase 0.5] — 2026-12-04 — Chuẩn hóa kiến trúc Arcade Hub & Cô lập Game
 ### Thay đổi
 - Thêm `.nojekyll` ở gốc repository để GitHub Pages serve file tĩnh nguyên bản.

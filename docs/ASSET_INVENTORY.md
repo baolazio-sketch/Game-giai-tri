@@ -6,14 +6,14 @@
 | `assets/thumbs/thap-banh-3d.svg` | SVG 16:10 (320×200) | Tạo thủ công nội bộ cho Arcade Hub | Nguyên bản, sử dụng tự do trong repo |
 | `assets/thumbs/volleyball.svg` | SVG 16:10 (320×200) | Tạo thủ công nội bộ cho Arcade Hub | Nguyên bản, sử dụng tự do trong repo |
 | `games/thap-banh-3d/index.html` | Procedural 3D + Canvas2D + Web Audio | Tác giả dự án | Toàn bộ texture (12 loại bánh, tường gỗ, bầu trời) và SFX sinh bằng code |
-| `games/volleyball/index.html` (prototype) | Procedural 3D + Web Audio | Tác giả dự án | Prototype tạm thời trước Phase 1 |
+| `games/volleyball/` (Phase 1) | Procedural 3D + Web Audio | Tác giả dự án | Sân bãi biển 3D, lưới, bóng, 2 chibi placeholder mẫu và SFX sinh bằng code |
 
 ## 2. Thư viện & CDN bên ngoài
 | Tên | Phiên bản / Nguồn | Nơi dùng | Mục đích |
 | --- | --- | --- | --- |
 | `Three.js` | `r128` (`cdnjs.cloudflare.com`) | `games/thap-banh-3d/`, `games/volleyball/` | Engine dựng hình WebGL 3D |
 | `Google Fonts (Baloo 2)` | `fonts.googleapis.com` | `index.html`, `games/thap-banh-3d/`, `games/volleyball/` | Typography tiếng Việt (có fallback `system-ui, sans-serif`) |
-| `PeerJS` | `1.5.4` (`unpkg.com`) | `games/volleyball/` (prototype cũ) | Dự kiến gỡ ở Phase 1 để bám Master Brief v1.0 (offline/local-first) |
+| ~~`PeerJS`~~ | ~~`1.5.4`~~ | Đã gỡ bỏ ở Phase 1 | Gỡ bỏ để tập trung local gameplay theo Master Brief v1.0 |
 
 ## 3. Chính sách bản quyền nhân vật (Volleyball Phases 3–5)
 - Website chạy công khai trên GitHub Pages. Theo Mục 2.3 Master Brief v1.0, **không sử dụng tên, logo hoặc tạo hình sao chép nhân vật có bản quyền** (Pokemon, Doraemon, v.v.).
