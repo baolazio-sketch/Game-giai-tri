@@ -70,10 +70,22 @@
 
   <div id="popups"></div>
 
+  <div id="ko-overlay" aria-live="assertive" aria-hidden="true">
+    <div class="ko-sunburst"></div>
+    <div class="ko-card">
+      <div id="ko-title" class="ko-title">K.O.!</div>
+      <div id="ko-sub" class="ko-sub">🏆 CHIẾN THẮNG!</div>
+    </div>
+  </div>
+
   <div id="touch-controls">
-    <div id="touch-move-zone" class="touch-move-zone" aria-label="Vùng cảm ứng di chuyển trái phải">
-      <div id="touch-move-knob" class="touch-move-knob"></div>
-      <span class="touch-move-hint">◀ Kéo di chuyển • Vuốt lên nhảy ▶</span>
+    <div id="touch-move-zone" class="touch-move-zone" aria-label="Vùng cảm ứng Joykey di chuyển trái phải">
+      <div id="touch-joy-base" class="touch-joy-base" aria-hidden="true">
+        <span class="joy-arrow left">◀</span>
+        <span class="joy-arrow right">▶</span>
+        <div id="touch-move-knob" class="touch-move-knob"></div>
+      </div>
+      <span class="touch-move-hint">Chạm hoặc kéo Joykey • Vuốt lên nhảy</span>
     </div>
     <div class="touch-right">
       <button class="t-btn t-jump" data-action="up" type="button">▲ NHẢY</button>
@@ -269,16 +281,17 @@
   </div>
 
   <div id="gameover-overlay" class="overlay hidden">
-    <div class="modal">
+    <div class="modal gameover-modal">
       <div class="modal-header">
-        <h2 id="over-title">🏆 CHIẾN THẮNG!</h2>
+        <div id="over-badge" class="over-badge">🏆 K.O. CHIẾN THẮNG!</div>
+        <h2 id="over-title">CHIẾN THẮNG!</h2>
         <p id="over-reason">Đạt 5 điểm</p>
-        <p id="over-score" style="margin-top:6px;color:#fde047;font-weight:800">Tỷ số: 5 - 0</p>
+        <p id="over-score" class="over-score-badge">Tỷ số: 5 - 0</p>
       </div>
-      <button class="primary-btn" id="btn-over-restart" type="button">CHƠI LẠI</button>
+      <button class="primary-btn" id="btn-over-restart" type="button">🔄 CHƠI LẠI NGAY</button>
       <div class="secondary-stack">
-        <button class="secondary-btn" id="btn-over-mode" type="button">⚙️ Đổi lựa chọn</button>
-        <a class="secondary-btn" href="../../">← Về Menu chính</a>
+        <button class="secondary-btn" id="btn-over-mode" type="button">⚙️ ĐỔI NHÂN VẬT / SÂN</button>
+        <a class="secondary-btn" href="../../">🏠 VỀ MENU CHÍNH</a>
       </div>
     </div>
   </div>
@@ -294,7 +307,7 @@
           <div class="howto-icon">🕹️</div>
           <div>
             <strong>Di chuyển (Trái / Phải)</strong>
-            <p>Cảm ứng: Kéo ngón tay ở <b>1/2 màn hình bên trái</b>.<br>Bàn phím: <b>A / D</b> hoặc <b>◀ / ▶</b>.</p>
+            <p>Cảm ứng: Chạm trái/phải hoặc kéo <b>Joykey</b> ở góc dưới bên trái.<br>Bàn phím: <b>A / D</b> hoặc <b>◀ / ▶</b>.</p>
           </div>
         </div>
         <div class="howto-item">

@@ -531,6 +531,13 @@ export function createSceneRenderer(canvas, popupContainer) {
         vfx.spawnParticles(ev.x, 0.18, 0, 0xf6d37c, 20, 5.8, 2.8, 0.50);
         vfx.spawnRing(ev.x, 0.07, 0, 0xef4444, 3.1);
         vfx.spawnPopup(cam, ev.x, 2.1, '+1 ĐIỂM!', 'combo');
+      } else if (ev.type === 'match_over') {
+        addShake(0.32);
+        const burstX = ev.winner === 'left' ? -3.4 : (ev.winner === 'right' ? 3.4 : 0);
+        vfx.spawnRing(burstX, 2.2, 0.2, 0xfde047, 4.4, 0);
+        vfx.spawnRing(0, 2.8, 0.2, 0x38bdf8, 5.2, 0);
+        vfx.spawnParticles(burstX, 2.4, 0.3, 0xfde047, 26, 8.2, 4.8, 0.85);
+        vfx.spawnParticles(0, 3.0, 0.3, 0xfb7185, 22, 7.6, 4.4, 0.85);
       }
     }
   }
@@ -736,7 +743,11 @@ export function createSceneRenderer(canvas, popupContainer) {
     renderer.setSize(w, h, false);
     const asp = w / Math.max(1, h);
     cam.aspect = asp;
-    isPortraitView = asp < 0.95;
+    const isPortraitOrNarrow = asp < 0.95;
+    isPortraitView = isPortraitOrNarrow;
+    const touchActive = Boolean(typeof document !== 'undefined' && document.getElementById('touch-controls')?.classList.contains('active'));
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const useSafeLandscape = !isPortraitView && (isSmallTouch || touchActive || (isTouchDevice && h <= 640));
 
     if (isPortraitView) {
       // Dedicated Fixed Full-Court Portrait Mode: keep BOTH players and full width visible in middle 50%
@@ -747,8 +758,18 @@ export function createSceneRenderer(canvas, popupContainer) {
       targetCamZ = Math.max(18.0, neededHalfW / halfTanH, 5.4 / halfTanV);
       targetBaseCamY = 5.0;
       targetLookY = 3.2;
+    } else if (useSafeLandscape) {
+      // Method 1 (Centered Safe-Frame): center court horizontally (20%-80%) and lift ground above bottom touch controls (~76% screen height)
+      targetCamFov = 38;
+      const halfTanV = Math.tan((targetCamFov * Math.PI) / 360);
+      const halfTanH = halfTanV * Math.max(0.5, asp);
+      const neededHalfW = COURT_HALF_W + 3.0;
+      const neededHalfH = 6.75;
+      targetCamZ = Math.max(18.8, neededHalfW / halfTanH, neededHalfH / halfTanV);
+      targetBaseCamY = 4.65;
+      targetLookY = 3.55;
     } else {
-      // Dedicated Steady Full-Height Landscape Mode (6.5"-6.9" Pro Max / Air + Desktop)
+      // Desktop / non-touch landscape framing
       targetCamFov = 38;
       const halfTanV = Math.tan((targetCamFov * Math.PI) / 360);
       const halfTanH = halfTanV * Math.max(0.5, asp);

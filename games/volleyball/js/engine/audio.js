@@ -121,6 +121,14 @@ export function createAudioManager(initialSettings = {}) {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
         playTone(f, 0.18, 'triangle', 0.14, null, idx * 0.11);
       });
+    },
+    ko()            {
+      if (!canPlay('ko', 500)) return;
+      playTone(180, 0.24, 'sawtooth', 0.18, 65, 0);
+      playTone(523.25, 0.14, 'triangle', 0.16, 783.99, 0.06);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        playTone(f, 0.20, 'triangle', 0.15, null, 0.36 + idx * 0.11);
+      });
     }
   };
 
@@ -162,7 +170,7 @@ export function createAudioManager(initialSettings = {}) {
         else if (ev.type === 'ground_bounce') sfx.bounce();
         else if (ev.type === 'afk_warning') sfx.afkWarn();
         else if (ev.type === 'ground_score') sfx.score();
-        else if (ev.type === 'match_over') sfx.win();
+        else if (ev.type === 'match_over') sfx.ko();
       }
     },
     dispose() {

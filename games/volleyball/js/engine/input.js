@@ -20,6 +20,7 @@ export function createInputManager({ touchRoot } = {}) {
   let locked = false;
 
   const movePadEl = touchRoot ? touchRoot.querySelector('#touch-move-zone') : null;
+  const joyBaseEl = touchRoot ? touchRoot.querySelector('#touch-joy-base') : null;
   const moveKnobEl = touchRoot ? touchRoot.querySelector('#touch-move-knob') : null;
 
   function pruneStaleButtonTouches() {
@@ -53,16 +54,22 @@ export function createInputManager({ touchRoot } = {}) {
       }
       if (activeZone) {
         movePadEl.classList.add('active');
-        moveKnobEl.style.display = 'block';
-        moveKnobEl.style.visibility = 'visible';
-        moveKnobEl.style.opacity = '1';
-        moveKnobEl.style.left = `${activeZone.currX}px`;
-        moveKnobEl.style.top = `${activeZone.currY}px`;
+        if (joyBaseEl) {
+          joyBaseEl.classList.add('active');
+          joyBaseEl.classList.toggle('dir-left', activeZone.dir < 0);
+          joyBaseEl.classList.toggle('dir-right', activeZone.dir > 0);
+        }
+        moveKnobEl.style.setProperty('--jx', `${activeZone.knobX.toFixed(1)}px`);
+        moveKnobEl.style.setProperty('--jy', `${activeZone.knobY.toFixed(1)}px`);
+        moveKnobEl.classList.add('dragging');
       } else {
         movePadEl.classList.remove('active');
-        moveKnobEl.style.opacity = '0';
-        moveKnobEl.style.visibility = 'hidden';
-        moveKnobEl.style.display = 'none';
+        if (joyBaseEl) {
+          joyBaseEl.classList.remove('active', 'dir-left', 'dir-right');
+        }
+        moveKnobEl.style.setProperty('--jx', '0px');
+        moveKnobEl.style.setProperty('--jy', '0px');
+        moveKnobEl.classList.remove('dragging');
       }
     }
   }
@@ -86,32 +93,55 @@ export function createInputManager({ touchRoot } = {}) {
     keysDown.delete(e.code);
   }
 
+  function clampKnob(dx, dy, maxTravel) {
+    const dist = Math.hypot(dx, dy);
+    if (dist <= maxTravel || dist < 1e-4) {
+      return { knobX: dx, knobY: dy };
+    }
+    const scale = maxTravel / dist;
+    return { knobX: dx * scale, knobY: dy * scale };
+  }
+
   function updateMoveZone(pointerId, clientX, clientY, isStart) {
     if (!movePadEl) return;
-    const rect = movePadEl.getBoundingClientRect();
-    const localX = clientX - rect.left;
-    const localY = clientY - rect.top;
+    const baseRect = (joyBaseEl || movePadEl).getBoundingClientRect();
+    const baseCx = baseRect.left + baseRect.width / 2;
+    const baseCy = baseRect.top + baseRect.height / 2;
+    const baseR = Math.max(40, baseRect.width / 2);
+    const maxTravel = Math.round(baseR * 0.62);
 
     if (isStart) {
-      // Touch anywhere in left half:
-      // Dragging left/right relative to touch start moves left/right.
+      const distToBase = Math.hypot(clientX - baseCx, clientY - baseCy);
+      const anchoredCenter = Boolean(joyBaseEl && distToBase <= baseR * 1.65);
+      const originX = anchoredCenter ? baseCx : clientX;
+      const originY = anchoredCenter ? baseCy : clientY;
+      const dx = anchoredCenter ? (clientX - originX) : 0;
+      const dy = anchoredCenter ? (clientY - originY) : 0;
+      const { knobX, knobY } = clampKnob(dx, dy, maxTravel);
+      const dir = anchoredCenter ? (dx < -12 ? -1 : (dx > 12 ? 1 : 0)) : 0;
+      const swipeUp = anchoredCenter ? (dy < -(baseR * 0.85)) : false;
+
       moveZones.set(pointerId, {
-        startX: localX,
-        startY: localY,
-        currX: localX,
-        currY: localY,
-        dir: 0,
-        swipeUp: false
+        originX,
+        originY,
+        baseR,
+        maxTravel,
+        anchoredCenter,
+        knobX,
+        knobY,
+        dir,
+        swipeUp
       });
     } else {
       const z = moveZones.get(pointerId);
       if (!z) return;
-      z.currX = localX;
-      z.currY = localY;
-      const dx = localX - z.startX;
-      const dy = localY - z.startY;
-      z.dir = dx < -12 ? -1 : (dx > 12 ? 1 : 0);
-      z.swipeUp = dy < -44;
+      const dx = clientX - z.originX;
+      const dy = clientY - z.originY;
+      const clamped = clampKnob(dx, dy, z.maxTravel);
+      z.knobX = clamped.knobX;
+      z.knobY = clamped.knobY;
+      z.dir = dx < -10 ? -1 : (dx > 10 ? 1 : 0);
+      z.swipeUp = z.anchoredCenter ? (dy < -(z.baseR * 0.85)) : (dy < -42);
     }
   }
 

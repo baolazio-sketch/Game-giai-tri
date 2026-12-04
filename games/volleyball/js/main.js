@@ -350,6 +350,9 @@ ui = createUiController(initialSettings, {
     audio.setTheme('menu');
     syncPauseAndInputLock();
     ui.updateFromMatch(match.state);
+  },
+  onTouchToggle() {
+    sceneRenderer.resize(false);
   }
 });
 
@@ -501,7 +504,7 @@ window.addEventListener('pagehide', () => {
   sceneRenderer.dispose();
 });
 
-onResize(true);
 syncPauseAndInputLock();
 ui.updateFromMatch(match.state);
+onResize(true);
 loop.start();

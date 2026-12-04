@@ -8,6 +8,10 @@ export function createUiController(initialSettings, handlers) {
   const pauseOverlay = document.getElementById('pause-overlay');
   const settingsOverlay = document.getElementById('settings-overlay');
   const gameoverOverlay = document.getElementById('gameover-overlay');
+  const koOverlay = document.getElementById('ko-overlay');
+  const koTitle = document.getElementById('ko-title');
+  const koSub = document.getElementById('ko-sub');
+  const overBadge = document.getElementById('over-badge');
   const howtoOverlay = document.getElementById('howto-overlay');
   const touchControls = document.getElementById('touch-controls');
 
@@ -119,6 +123,23 @@ export function createUiController(initialSettings, handlers) {
   let moveHintTimer = null;
   let p2pReady = false;
   let p2pRole = null;
+  let koTriggered = false;
+  let overModalReady = false;
+  let koTimer = null;
+  const KO_DURATION_MS = 1850;
+
+  function cancelKoSequence() {
+    if (koTimer) {
+      clearTimeout(koTimer);
+      koTimer = null;
+    }
+    koTriggered = false;
+    overModalReady = false;
+    if (koOverlay) {
+      koOverlay.classList.remove('show');
+      koOverlay.setAttribute('aria-hidden', 'true');
+    }
+  }
 
   const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
   let touchEnabled = isTouchDevice;
@@ -431,9 +452,10 @@ export function createUiController(initialSettings, handlers) {
     const inPlay = menuOverlay.classList.contains('hidden') &&
       pauseOverlay.classList.contains('hidden') &&
       gameoverOverlay.classList.contains('hidden') &&
-      !settingsOpen && !howtoOpen;
+      !koTriggered && !settingsOpen && !howtoOpen;
     touchControls.classList.toggle('active', touchEnabled && inPlay);
     setButtonParts(btnTouchToggle, '🎮', touchEnabled ? 'Ẩn nút' : 'Nút cảm ứng');
+    if (handlers.onTouchToggle) handlers.onTouchToggle(touchEnabled);
   });
 
   btnSound.addEventListener('click', () => {
@@ -587,9 +609,41 @@ export function createUiController(initialSettings, handlers) {
       const inOver = matchState.phase === 'match_over';
       const inGameplay = !inMenu && !inPause && !inOver && !settingsOpen && !howtoOpen;
 
+      const cLeft = getCharacterById(matchState.leftCharId);
+      const cRight = getCharacterById(matchState.rightCharId);
+
+      if (!inOver) {
+        cancelKoSequence();
+      } else if (!koTriggered) {
+        koTriggered = true;
+        overModalReady = false;
+        const koWinText = matchState.winner === 'draw'
+          ? '🤝 HÒA NHAU!'
+          : matchState.winner === 'left'
+            ? `🏆 ${cLeft.badge} ${cLeft.name} CHIẾN THẮNG!`
+            : (matchState.mode === 'ai' ? `🤖 ${cRight.name} (AI) CHIẾN THẮNG!` : `🏆 ${cRight.badge} ${cRight.name} CHIẾN THẮNG!`);
+        setText(koTitle, matchState.winner === 'draw' ? 'HẾT GIỜ!' : 'K.O.!');
+        setText(koSub, koWinText);
+        if (koOverlay) {
+          koOverlay.classList.remove('show');
+          void koOverlay.offsetWidth;
+          koOverlay.classList.add('show');
+          koOverlay.setAttribute('aria-hidden', 'false');
+        }
+        koTimer = setTimeout(() => {
+          koTimer = null;
+          overModalReady = true;
+          if (koOverlay) {
+            koOverlay.classList.remove('show');
+            koOverlay.setAttribute('aria-hidden', 'true');
+          }
+          gameoverOverlay.classList.remove('hidden');
+        }, KO_DURATION_MS);
+      }
+
       menuOverlay.classList.toggle('hidden', !inMenu);
       pauseOverlay.classList.toggle('hidden', !inPause);
-      gameoverOverlay.classList.toggle('hidden', !inOver);
+      gameoverOverlay.classList.toggle('hidden', !(inOver && overModalReady));
 
       const isPractice = matchState.mode === 'practice';
       setDisplay(btnHomeTop, inMenu ? 'none' : 'inline-flex');
@@ -625,8 +679,6 @@ export function createUiController(initialSettings, handlers) {
       setText(hudTimer, `⏱ ${mm}:${ss}`);
 
       // Combo Energy Bars
-      const cLeft = getCharacterById(matchState.leftCharId);
-      const cRight = getCharacterById(matchState.rightCharId);
       const eLeft = matchState.comboEnergy.left;
       const eRight = matchState.comboEnergy.right;
       const chLeft = matchState.comboCharged.left > 0;
@@ -706,8 +758,9 @@ export function createUiController(initialSettings, handlers) {
       }
 
       if (inOver) {
+        setText(overBadge, matchState.winner === 'draw' ? '🤝 HÒA NHAU!' : '🏆 K.O. CHIẾN THẮNG!');
         const winText = matchState.winner === 'draw'
-          ? '🤝 HÒA NHAU!'
+          ? 'TRẬN ĐẤU HÒA!'
           : matchState.winner === 'left'
             ? `🏆 ${cLeft.badge} ${cLeft.name} CHIẾN THẮNG!`
             : (matchState.mode === 'ai' ? `🤖 ${cRight.name} (AI) CHIẾN THẮNG!` : `🏆 ${cRight.badge} ${cRight.name} CHIẾN THẮNG!`);

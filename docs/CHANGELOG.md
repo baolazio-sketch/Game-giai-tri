@@ -4,6 +4,15 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Visible Joykey, Sunny Menu, Centered Safe-Frame Landscape & K.O. Finish] — 2026-12-04
+### Thay đổi
+- **Hiển thị Joykey cố định trực quan (`index.html`, `css/style.css`, `js/engine/input.js`)**: Gắn cụm Joykey `#touch-joy-base` (`◀`/`▶` + cần gạt `#touch-move-knob`) hiển thị liên tục ở góc dưới bên trái (lật sang phải khi bật thuận tay trái). Chạm nửa trái/phải vòng Joykey di chuyển ngay lập tức không cần kéo trước, kéo mượt có giới hạn biên, và nhả tay/iOS `touchend`/`blur` đặt cần về chính giữa sạch sẽ không kẹt nút.
+- **Khung chơi Landscape căn giữa có vùng đệm an toàn — Phương án 1 (`js/render/renderer.js`, `css/style.css`, `js/render/ui.js`, `js/main.js`)**: Trên màn hình ngang mobile/có bật cảm ứng, tự động dùng camera `Centered Safe-Frame` (`targetLookY = 3.55`, `neededHalfH = 6.75`, `neededHalfW = COURT_HALF_W + 3.0`) đưa sân và 2 nhân vật lên chính giữa màn hình (`~15%–76%` chiều cao, `~20%–80%` bề rộng), để trống hoàn toàn mép trái cho Joykey và mép phải cho cụm Nhảy/Đánh/Combo không bị ngón tay che mất nhân vật.
+- **Thiết kế lại Menu & Bảng thông báo tươi sáng đồng bộ Game (`css/style.css`)**: Chuyển giao diện `.modal` (Menu, Cài đặt, Tạm dừng, Hướng dẫn, Tổng kết trận) sang nền xanh trời–trắng–vàng kem tươi sáng đồng nhất màu sân đấu; phím đang chọn nổi bật rõ rệt theo từng nhóm (Xanh dương chế độ chơi, Cam độ khó AI, Xanh ngọc luật chơi, Vàng cam mốc điểm).
+- **Hiệu ứng K.O. trước khi hiện bảng tổng kết (`index.html`, `css/style.css`, `js/render/ui.js`, `js/render/renderer.js`, `js/engine/audio.js`)**: Khi trận kết thúc (`match_over`), kích hoạt hiệu ứng rung nhẹ + pháo hạt 3D + âm thanh K.O. + màn hình `#ko-overlay` (`K.O.!` / `HẾT GIỜ!` + huy hiệu đội thắng trong `1.85s`) rồi mới mở `#gameover-overlay` đồng bộ màu sắc tươi sáng với nút `🔄 CHƠI LẠI NGAY` / `⚙️ ĐỔI NHÂN VẬT / SÂN` / `🏠 VỀ MENU CHÍNH` to rõ dễ bấm.
+
+---
+
 ## [Fixed Portrait Camera, 10% Smaller Ball & Collapsible Ball Picker] — 2026-12-04
 ### Thay đổi
 - **Cố định hoàn toàn camera màn hình dọc (`js/render/renderer.js`)**: Gỡ bỏ cơ chế pan camera theo `phys.ball.x`/`y` ở chế độ Portrait; đặt `neededHalfW = COURT_HALF_W + 0.35`, `targetCamFov = 44`, `targetBaseCamY = 5.0`, `targetLookY = 3.2` giúp nhìn trọn toàn bộ sân, lưới và **cả hai nhân vật** cùng lúc mà không bao giờ bị mất nhân vật bên trái hay phải.

@@ -8,6 +8,16 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Joykey, Menu Tươi sáng, Camera Landscape Căn giữa & Hiệu ứng K.O. (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check` toàn bộ JS, `joykey_test.mjs`):** **PASS 100%** — kiểm chứng chạm trái/phải Joykey ăn ngay, kéo kẹp biên `37px` quanh vòng tròn, và nhả tay (`touchend` iOS / `blur`) hồi tâm sạch sẽ.
+- **Trình duyệt thật (`1280×800`, Portrait `390×844`, Landscape `956×440`, `0` console error / pageerror):**
+  - **Menu Tươi sáng & Màu phím chọn (`1280×800` & `390×844`)**: Bảng `.modal` chuyển nền xanh trời–kem đồng bộ game; từng nhóm phím tắt đang chọn mang màu tương phản riêng biệt (Xanh dương, Cam, Xanh ngọc, Vàng hổ phách); **0** tràn ngang (**PASS**).
+  - **Joykey hiển thị cố định (`390×844`)**: `#touch-joy-base` & `#touch-move-knob` luôn hiển thị ở góc dưới trái; chạm nửa trái/phải gạt `--jx` (`-32px` / `+32px`) và bật `.dir-left`/`.dir-right`, nhả tay trả về `0px` không bóng ma (**PASS**).
+  - **Landscape Phương án 1 (`956×440`)**: Mặt sân và 2 nhân vật nằm cân giữa màn hình phía trên vùng điều khiển; `#touch-joy-base` (trái) và `.touch-right` (`x = 870..942px`) nằm gọn hai mép ngoài, không che nhân vật (**PASS**).
+  - **Chuỗi K.O. → Tổng kết (`956×440`)**: Khi kết thúc trận (`1 - 5` / `3 - 15`), `#ko-overlay.show` hiện `K.O.!` trong khi `#gameover-overlay` vẫn ẩn; sau `~1.85s`, `#ko-overlay` tự tắt và mở `#gameover-overlay` tươi sáng với các nút cao `57–60px`; bấm `🔄 CHƠI LẠI NGAY` đưa tỷ số về `0 : 0` mượt mà (**PASS**).
+
+---
+
 ## Báo cáo Kiểm thử Camera Dọc Cố định, Bóng Giảm 10% & Ẩn Chọn Bóng (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5 với `BALL_R = 0.79`, `node --check`):** **PASS 100%**.
 - **Trình duyệt thật (`1280×800` & `390×844` Portrait, `0` console error):**
