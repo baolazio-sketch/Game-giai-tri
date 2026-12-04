@@ -4,6 +4,15 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Retained Room Handshake, Mobile Tab-Wake Reconnect & Auto-Join] — 2026-12-04
+### Thay đổi
+- **Khắc phục triệt để lỗi không tìm thấy phòng khi đổi app gửi link trên điện thoại (`js/engine/online.js`, `js/main.js`)**:
+  - Sử dụng **MQTT Retained Messages (`0x31`)** cho trạng thái phòng của chủ phòng (`av3d/v2/<ROOM>/host`) và tín hiệu vào phòng của bạn bè (`av3d/v2/<ROOM>/guest`). Nhờ vậy, kể cả khi chủ phòng vừa bấm *Copy Link* rồi chuyển sang Zalo/Messenger làm trình duyệt tạm ngủ tab, bạn bè mở link vẫn thấy phòng và vào ngay trong `< 2 giây`.
+  - Bổ sung **ép kết nối lại sạch (force-reconnect)** khi quay lại tab (`visibilitychange`), khắc phục lỗi socket "chết giả" (half-open) trên Samsung Browser / iOS Safari.
+  - **Tự động vào phòng ngay khi mở link mời** (`?room=CODE&b=0`), không cần bấm thêm nút *Vào phòng*, kèm thông báo tách bạch rõ giữa *mạng chặn cổng WebSocket (`8084/8884/8081`)* và *mã phòng không tồn tại*.
+
+---
+
 ## [Horizontal-Only Joykey Alignment & +20% Wider Touch Area] — 2026-12-04
 ### Thay đổi
 - **Căn Joystick song song ngang hàng cụm nút Nhảy / Đánh (`css/style.css`, `index.html`)**: Tách dòng gợi ý `.touch-move-hint` thành `position: absolute` phía trên Joykey để không còn đẩy Joykey lên sát sân đấu; đưa cụm Joykey xuống sát đáy song song đối diện ngang hàng với cụm `▲ NHẢY` / `⚡ ĐÁNH` trên cả màn hình dọc (`390×844`), màn hình ngang rộng (`900×610`) lẫn điện thoại ngang (`956×440`).

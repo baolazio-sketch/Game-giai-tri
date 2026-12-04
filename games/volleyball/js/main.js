@@ -414,9 +414,12 @@ const invitedRoom = urlParams.get('room');
 const invitedMode = urlParams.get('mode') === 'p2p2v2' ? 'p2p2v2' : 'p2p';
 const invitedBroker = urlParams.get('b');
 if (invitedRoom) {
+  const cleanRoom = invitedRoom.toUpperCase();
   ui.selectMode(invitedMode);
-  ui.setP2pRoomCode(invitedRoom.toUpperCase());
-  ui.setP2pStatus(`🔗 Đã nhận mã phòng ${invitedRoom.toUpperCase()}. Bấm "Vào phòng" để kết nối!`);
+  ui.setP2pRoomCode(cleanRoom);
+  const s = ui.getCurrentSettings();
+  const guestChar = invitedMode === 'p2p2v2' ? s.left2CharId : s.rightCharId;
+  online.joinRoom(cleanRoom, guestChar, invitedMode, invitedBroker);
 }
 
 let hudSyncAcc = 0;

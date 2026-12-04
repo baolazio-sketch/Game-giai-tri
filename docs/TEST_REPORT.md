@@ -8,6 +8,15 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Retained MQTT & Tự động vào phòng qua Link mời (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `test_mqtt_online.mjs`, `node --check`):** **PASS 100%**.
+- **Trình duyệt thật 2 Tab song song (`1280×800`, `0` console error):**
+  - Tab 1 tạo phòng `65KCXQ` → Tab 2 mở link `?room=65KCXQ&b=0` **không cần bấm nút Vào phòng**, tự động vào phòng sau **`1.98s`** (`✅ Đã vào phòng 65KCXQ!`).
+  - Tab 1 đồng bộ ngay lập tức sau **`54ms`** (`🎮 Bạn bè đã vào phòng 65KCXQ!`) và bật nút `BẮT ĐẦU TRẬN ĐẤU!`.
+  - Bấm Bắt đầu → cả 2 tab cùng vào sân 3D trực tuyến (`0 : 0`, `Online 1v1 • 5 điểm`) (**PASS**).
+
+---
+
 ## Báo cáo Kiểm thử Thiết kế lại Joystick Ngang hàng & Mở rộng Cảm ứng +20% (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check`):** **PASS 100%**.
 - **Trình duyệt thật (`390×844` Portrait, `900×610` Samsung Landscape, `956×440` Phone Landscape, `0` console error):**

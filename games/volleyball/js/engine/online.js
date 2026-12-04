@@ -72,14 +72,14 @@ export function encodeMqttSubscribe(packetId, topic) {
   return pkt;
 }
 
-export function encodeMqttPublish(topic, payloadStr) {
+export function encodeMqttPublish(topic, payloadStr, retain = false) {
   const topicBytes = encodeUtf8String(topic);
   const payloadBytes = textEncoder.encode(payloadStr);
   const remLen = topicBytes.length + payloadBytes.length;
   const remBytes = encodeVarInt(remLen);
   const pkt = new Uint8Array(1 + remBytes.length + remLen);
   let o = 0;
-  pkt[o++] = 0x30; // PUBLISH QoS 0
+  pkt[o++] = retain ? 0x31 : 0x30; // PUBLISH QoS 0 (+ RETAIN bit if true)
   for (const b of remBytes) pkt[o++] = b;
   pkt.set(topicBytes, o); o += topicBytes.length;
   pkt.set(payloadBytes, o);
@@ -136,13 +136,14 @@ export function createMqttParser(onPacket) {
   };
 }
 
-function connectMqttWs(url, subTopic, handlers) {
+function connectMqttWs(url, subTopics, handlers) {
   return new Promise((resolve, reject) => {
     let ws = null;
     let settled = false;
     let pingTimer = 0;
     let connectTimeout = 0;
     const clientId = 'av3d_' + Math.random().toString(36).slice(2, 10);
+    const topics = Array.isArray(subTopics) ? subTopics : [subTopics];
 
     function clearTimers() {
       if (pingTimer) { clearInterval(pingTimer); pingTimer = 0; }
@@ -163,16 +164,23 @@ function connectMqttWs(url, subTopic, handlers) {
           settled = true;
           clearTimeout(connectTimeout);
           connectTimeout = 0;
-          ws.send(encodeMqttSubscribe(1, subTopic));
+          topics.forEach((t, idx) => {
+            ws.send(encodeMqttSubscribe(idx + 1, t));
+          });
           pingTimer = setInterval(() => {
             if (ws && ws.readyState === WebSocket.OPEN) {
               ws.send(new Uint8Array([0xc0, 0x00])); // PINGREQ
             }
           }, 15000);
           resolve({
-            publish(topic, obj) {
+            publish(topic, obj, retain = false) {
               if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(encodeMqttPublish(topic, JSON.stringify(obj)));
+                ws.send(encodeMqttPublish(topic, JSON.stringify(obj), retain));
+              }
+            },
+            clearRetained(topic) {
+              if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(encodeMqttPublish(topic, '', true));
               }
             },
             isOpen() {
@@ -196,6 +204,7 @@ function connectMqttWs(url, subTopic, handlers) {
           reject(new Error('CONNACK error ' + pkt.returnCode));
         }
       } else if (pkt.type === 'publish' && handlers.onMessage) {
+        if (!pkt.payload) return;
         try {
           const parsed = JSON.parse(pkt.payload);
           handlers.onMessage(parsed, pkt.topic);
@@ -270,6 +279,8 @@ export function createOnlineManager(callbacks = {}) {
 
   function topicH2G(code = roomCode) { return `${TOPIC_PREFIX}${code}/h2g`; }
   function topicG2H(code = roomCode) { return `${TOPIC_PREFIX}${code}/g2h`; }
+  function topicHostMeta(code = roomCode) { return `${TOPIC_PREFIX}${code}/host`; }
+  function topicGuestMeta(code = roomCode) { return `${TOPIC_PREFIX}${code}/guest`; }
 
   function emitStatus(text, isReady = false) {
     if (callbacks.onStatus) {
@@ -301,6 +312,8 @@ export function createOnlineManager(callbacks = {}) {
   function handleHostMessage(msg) {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'join') {
+      // Ignore stale retained join messages older than 10 minutes
+      if (msg.ts && Math.abs(Date.now() - msg.ts) > 600000) return;
       if (connected && guestId && msg.guestId && msg.guestId !== guestId) return;
       guestId = msg.guestId || 'guest';
       lastPeerSeenAt = Date.now();
@@ -336,6 +349,19 @@ export function createOnlineManager(callbacks = {}) {
 
   function handleGuestMessage(msg) {
     if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'host_ready') {
+      if (msg.ts && Math.abs(Date.now() - msg.ts) > 600000) return;
+      lastPeerSeenAt = Date.now();
+      const firstJoin = !connected;
+      connected = true;
+      if (joinPollTimer) { clearInterval(joinPollTimer); joinPollTimer = 0; }
+      if (msg.loadout && msg.loadout.mode === 'p2p2v2') roomMode = 'p2p2v2';
+      if (callbacks.onHostWelcome && msg.loadout) callbacks.onHostWelcome(msg.loadout);
+      if (firstJoin) {
+        emitStatus(`✅ Đã vào phòng ${roomCode}! Chờ chủ phòng bấm Bắt đầu.`, false);
+      }
+      return;
+    }
     lastPeerSeenAt = Date.now();
     if (msg.type === 'welcome') {
       const firstJoin = !connected;
@@ -361,7 +387,7 @@ export function createOnlineManager(callbacks = {}) {
     }
   }
 
-  async function openSocketWithFallback(subTopic, preferredIdx, onMessage, onClose) {
+  async function openSocketWithFallback(subTopics, preferredIdx, onMessage, onClose) {
     const order = [];
     if (Number.isInteger(preferredIdx) && preferredIdx >= 0 && preferredIdx < BROKERS.length) {
       order.push(preferredIdx);
@@ -371,24 +397,28 @@ export function createOnlineManager(callbacks = {}) {
     }
     for (const idx of order) {
       try {
-        const cli = await connectMqttWs(BROKERS[idx], subTopic, { onMessage, onClose });
+        const cli = await connectMqttWs(BROKERS[idx], subTopics, { onMessage, onClose });
         return { cli, idx };
       } catch (_) {}
     }
     return null;
   }
 
-  async function reconnectHostIfDropped(myToken) {
+  async function reconnectHost(myToken, force = false) {
     if (myToken !== sessionToken || role !== 'host' || !roomCode) return;
-    if (client && client.isOpen()) return;
+    if (!force && client && client.isOpen()) return;
+    if (client) {
+      client.close();
+      client = null;
+    }
     try {
       const res = await openSocketWithFallback(
-        topicG2H(roomCode),
+        [topicG2H(roomCode), topicGuestMeta(roomCode)],
         brokerIdx,
         handleHostMessage,
         () => {
           if (myToken === sessionToken && role === 'host') {
-            setTimeout(() => reconnectHostIfDropped(myToken), 1200);
+            setTimeout(() => reconnectHost(myToken, true), 1200);
           }
         }
       );
@@ -398,16 +428,18 @@ export function createOnlineManager(callbacks = {}) {
       }
       client = res.cli;
       brokerIdx = res.idx;
+      client.publish(topicHostMeta(roomCode), { type: 'host_ready', loadout: latestHostLoadout, ts: Date.now() }, true);
       client.publish(topicH2G(roomCode), { type: 'host_ping' });
     } catch (_) {}
   }
 
   function onVisibilityChange() {
     if (typeof document !== 'undefined' && !document.hidden) {
+      // Mobile browsers often leave zombie half-open sockets after switching to Zalo/Messenger -> force clean reconnect
       if (role === 'host' && roomCode) {
         requestWakeLock();
-        reconnectHostIfDropped(sessionToken);
-      } else if (role === 'guest' && roomCode && client && !client.isOpen()) {
+        reconnectHost(sessionToken, true);
+      } else if (role === 'guest' && roomCode) {
         joinRoom(roomCode, guestCharCache, roomMode, brokerIdx);
       }
     }
@@ -423,8 +455,14 @@ export function createOnlineManager(callbacks = {}) {
     releaseWakeLock();
     if (notifyPeer && client && client.isOpen() && roomCode) {
       try {
-        if (role === 'host') client.publish(topicH2G(), { type: 'host_close' });
-        else if (role === 'guest') client.publish(topicG2H(), { type: 'guest_leave', guestId });
+        if (role === 'host') {
+          client.clearRetained(topicHostMeta());
+          client.clearRetained(topicGuestMeta());
+          client.publish(topicH2G(), { type: 'host_close' });
+        } else if (role === 'guest') {
+          client.clearRetained(topicGuestMeta());
+          client.publish(topicG2H(), { type: 'guest_leave', guestId });
+        }
       } catch (_) {}
     }
     if (client) {
@@ -444,16 +482,16 @@ export function createOnlineManager(callbacks = {}) {
     roomMode = hostLoadout?.mode === 'p2p2v2' ? 'p2p2v2' : 'p2p';
     roomCode = randomRoomCode();
     latestHostLoadout = { ...hostLoadout, mode: roomMode };
-    emitStatus(`⏳ Đang tạo phòng ${roomCode} (WebSocket)...`, false);
+    emitStatus(`⏳ Đang tạo phòng ${roomCode}...`, false);
     requestWakeLock();
 
     const res = await openSocketWithFallback(
-      topicG2H(roomCode),
+      [topicG2H(roomCode), topicGuestMeta(roomCode)],
       0,
       handleHostMessage,
       () => {
         if (myToken === sessionToken && role === 'host') {
-          setTimeout(() => reconnectHostIfDropped(myToken), 1200);
+          setTimeout(() => reconnectHost(myToken, true), 1200);
         }
       }
     );
@@ -463,12 +501,14 @@ export function createOnlineManager(callbacks = {}) {
       return;
     }
     if (!res) {
-      emitStatus('❌ Không kết nối được máy chủ phòng chơi. Kiểm tra mạng Internet rồi thử lại.', false);
+      emitStatus('❌ Mạng hiện tại đang chặn cổng WebSocket (8084/8884/8081). Hãy thử đổi WiFi/4G hoặc dùng máy chủ cổng 443.', false);
       return;
     }
 
     client = res.cli;
     brokerIdx = res.idx;
+    // Publish retained room announcement so Guest sees room immediately even if Host switches to Zalo/Messenger
+    client.publish(topicHostMeta(roomCode), { type: 'host_ready', loadout: latestHostLoadout, ts: Date.now() }, true);
     const modeTag = roomMode === 'p2p2v2' ? '2vs2' : '1v1';
     emitStatus(`✅ Mã phòng ${modeTag}: ${roomCode} — Đang chờ bạn bè vào...`, false);
 
@@ -477,7 +517,7 @@ export function createOnlineManager(callbacks = {}) {
       if (client && client.isOpen()) {
         client.publish(topicH2G(roomCode), { type: 'host_ping' });
       }
-      if (connected && lastPeerSeenAt > 0 && Date.now() - lastPeerSeenAt > 45000) {
+      if (connected && lastPeerSeenAt > 0 && Date.now() - lastPeerSeenAt > 60000) {
         connected = false;
         guestId = '';
         emitStatus(`⚠️ Bạn bè bị mất kết nối khỏi phòng ${roomCode}.`, false);
@@ -510,6 +550,8 @@ export function createOnlineManager(callbacks = {}) {
       ? [parsedBroker]
       : [0, 1, 2];
 
+    let anyBrokerOpened = false;
+
     for (let idxPos = 0; idxPos < tryOrder.length; idxPos++) {
       if (myToken !== sessionToken || connected) return;
       const bIdx = tryOrder[idxPos];
@@ -519,7 +561,7 @@ export function createOnlineManager(callbacks = {}) {
 
       let cli = null;
       try {
-        cli = await connectMqttWs(BROKERS[bIdx], topicH2G(clean), {
+        cli = await connectMqttWs(BROKERS[bIdx], [topicH2G(clean), topicHostMeta(clean)], {
           onMessage: handleGuestMessage,
           onClose: () => {
             if (myToken === sessionToken && role === 'guest' && connected) {
@@ -529,6 +571,7 @@ export function createOnlineManager(callbacks = {}) {
             }
           }
         });
+        anyBrokerOpened = true;
       } catch (_) {
         continue;
       }
@@ -544,13 +587,15 @@ export function createOnlineManager(callbacks = {}) {
 
       const sendJoin = () => {
         if (client && client.isOpen() && !connected) {
-          client.publish(topicG2H(clean), { type: 'join', guestId, charId: guestCharCache });
+          const joinPayload = { type: 'join', guestId, charId: guestCharCache, ts: Date.now() };
+          client.publish(topicGuestMeta(clean), joinPayload, true);
+          client.publish(topicG2H(clean), joinPayload, false);
         }
       };
 
       sendJoin();
       let polls = 0;
-      const maxPolls = tryOrder.length === 1 ? 10 : 4;
+      const maxPolls = tryOrder.length === 1 ? 15 : 5;
       await new Promise((resolve) => {
         joinPollTimer = setInterval(() => {
           if (myToken !== sessionToken || connected) {
@@ -571,6 +616,11 @@ export function createOnlineManager(callbacks = {}) {
       });
 
       if (connected) {
+        // Re-announce join so Host receives it immediately once awake
+        const joinPayload = { type: 'join', guestId, charId: guestCharCache, ts: Date.now() };
+        client.publish(topicGuestMeta(clean), joinPayload, true);
+        client.publish(topicG2H(clean), joinPayload, false);
+
         heartbeatTimer = setInterval(() => {
           if (myToken !== sessionToken || !connected) return;
           if (client && client.isOpen()) {
@@ -582,7 +632,11 @@ export function createOnlineManager(callbacks = {}) {
     }
 
     if (myToken === sessionToken && !connected) {
-      emitStatus(`❌ Không tìm thấy phòng ${clean}. Hãy chắc chắn chủ phòng đang mở trang game rồi bấm "Vào phòng" lại.`, false);
+      if (!anyBrokerOpened) {
+        emitStatus('❌ Mạng của bạn đang chặn cổng WebSocket (8084/8884/8081). Hãy thử đổi WiFi/4G.', false);
+      } else {
+        emitStatus(`❌ Không tìm thấy phòng ${clean}. Hãy kiểm tra lại mã phòng hoặc tạo phòng mới.`, false);
+      }
     }
   }
 
