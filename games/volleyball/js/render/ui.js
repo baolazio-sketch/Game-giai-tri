@@ -728,11 +728,18 @@ export function createUiController(initialSettings, handlers) {
       comboBarLeft.classList.toggle('ready', eLeft >= COMBO_MAX_ENERGY || chLeft);
       comboBarRight.classList.toggle('ready', eRightBar >= COMBO_MAX_ENERGY || chRightBar);
 
-      // Unlock touch SPIKE button ONLY when the local player's own energy reaches 10
+      // Keep SPIKE touch button always visible; unlock & glow when local player reaches 10/10
       const localEnergyKey = (p2pRole === 'guest') ? (is2v2 ? 'left2' : 'right') : 'left';
-      const localComboAvailable = (matchState.comboEnergy[localEnergyKey] || 0) >= COMBO_MAX_ENERGY;
+      const localEnergy = matchState.comboEnergy[localEnergyKey] || 0;
+      const localComboAvailable = localEnergy >= COMBO_MAX_ENERGY;
       btnTouchCombo.disabled = !localComboAvailable;
       btnTouchCombo.classList.toggle('locked', !localComboAvailable);
+      const nextSpikeHtml = localComboAvailable
+        ? '🔥<br>SPIKE'
+        : `🔥<br>SPIKE<br><small>${localEnergy}/${COMBO_MAX_ENERGY}</small>`;
+      if (btnTouchCombo.innerHTML !== nextSpikeHtml) {
+        btnTouchCombo.innerHTML = nextSpikeHtml;
+      }
 
       // AFK warning banner
       const afkLeft = matchState.afk.left;

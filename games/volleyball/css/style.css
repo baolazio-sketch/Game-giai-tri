@@ -586,8 +586,8 @@ canvas#gl {
   width: 82px;
   height: 82px;
   border-radius: 50%;
-  font-size: 14px;
-  line-height: 1.12;
+  font-size: 13px;
+  line-height: 1.08;
   flex-direction: column;
   background: linear-gradient(135deg, #fde047, #f97316);
   color: #1e1b4b;
@@ -596,7 +596,12 @@ canvas#gl {
 }
 
 .t-combo.locked {
-  display: none;
+  display: flex;
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.72), rgba(71, 85, 105, 0.82));
+  color: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.52);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
+  opacity: 0.72;
 }
 
 /* Dramatic K.O. Splash Sequence */
