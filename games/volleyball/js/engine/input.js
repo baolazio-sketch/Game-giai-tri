@@ -209,6 +209,10 @@ export function createInputManager({ touchRoot } = {}) {
     e.preventDefault();
   }
 
+  function onTouchPreventGesture(e) {
+    if (e.cancelable) e.preventDefault();
+  }
+
   function onVisibilityChange() {
     if (document.hidden) clearAll();
   }
@@ -227,6 +231,8 @@ export function createInputManager({ touchRoot } = {}) {
     touchRoot.addEventListener('pointercancel', releasePointer);
     touchRoot.addEventListener('lostpointercapture', releasePointer);
     touchRoot.addEventListener('contextmenu', onContextMenu);
+    touchRoot.addEventListener('touchstart', onTouchPreventGesture, { passive: false });
+    touchRoot.addEventListener('touchmove', onTouchPreventGesture, { passive: false });
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', releasePointer);
     window.addEventListener('pointercancel', releasePointer);
@@ -312,6 +318,8 @@ export function createInputManager({ touchRoot } = {}) {
         touchRoot.removeEventListener('pointercancel', releasePointer);
         touchRoot.removeEventListener('lostpointercapture', releasePointer);
         touchRoot.removeEventListener('contextmenu', onContextMenu);
+        touchRoot.removeEventListener('touchstart', onTouchPreventGesture);
+        touchRoot.removeEventListener('touchmove', onTouchPreventGesture);
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', releasePointer);
         window.removeEventListener('pointercancel', releasePointer);

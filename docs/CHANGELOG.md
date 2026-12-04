@@ -4,6 +4,17 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Joykey iOS Edge-Swipe Fix & Native WebSocket WSS Online Rewrite] — 2026-12-04
+### Thay đổi
+- **Chống trùng thao tác vuốt Back trên iPhone/điện thoại (`css/style.css`, `js/engine/input.js`)**:
+  - Đẩy cụm Joykey dịch vào trong cách mép trái (và mép phải khi thuận tay trái) tối thiểu **`38px–44px`** cộng thêm `env(safe-area-inset-left)` ở cả màn hình dọc lẫn ngang.
+  - Bổ sung `overscroll-behavior: none; overscroll-behavior-x: none;` và chặn cử chỉ hệ thống trên vùng điều khiển bằng `touchstart`/`touchmove` (`{ passive: false }`, `e.preventDefault()`).
+- **Xử lý dứt điểm lỗi Online — Chuyển hoàn toàn từ WebRTC sang WebSocket WSS (`js/engine/online.js`, `js/main.js`, `index.html`)**:
+  - Thay thế hoàn toàn PeerJS/WebRTC (vốn hay bị chặn bởi 4G/5G CGNAT, Symmetric NAT và iOS WebView) bằng **client MQTT 3.1.1 over WebSocket Secure (`wss://`) viết thuần JS không phụ thuộc thư viện ngoài**.
+  - Tự động dự phòng 3 cụm máy chủ WSS công cộng (`broker.emqx.io:8084`, `broker.hivemq.com:8884`, `test.mosquitto.org:8081`), gắn sẵn mã máy chủ `&b=<idx>` vào link mời, giữ kết nối khi đổi tab và nâng ngưỡng chờ lên `45s`.
+
+---
+
 ## [WebRTC TURN Fix, Online 2vs2 Mode & SPIKE Rename] — 2026-12-04
 ### Thay đổi
 - **Khắc phục lỗi vào phòng WebRTC (`js/engine/online.js`)**: Bổ sung máy chủ **TURN Relay miễn phí** (`openrelay.metered.ca` UDP 80 / TCP 80 / TLS 443) vào `iceServers` giúp vượt qua mạng 4G/5G và Symmetric NAT; thêm **Screen WakeLock** + tự `reconnect()` khi quay lại tab cho chủ phòng, chuyển kênh dữ liệu `reliable: true`, và tự thử kết nối lại tối đa **3 lần** với thông báo lỗi tách bạch rõ ràng.

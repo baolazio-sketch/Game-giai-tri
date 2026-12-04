@@ -8,6 +8,14 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 
 ---
 
+## Báo cáo Kiểm thử Chống vuốt Back Joykey & Kết nối Online 2 Tab qua WebSocket WSS (2026-12-04)
+- **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `test_mqtt_online.mjs`, `node --check`):** **PASS 100%** — kiểm chứng đóng gói/giải mã MQTT 3.1.1 (kể cả gói phân mảnh/gộp nhiều gói và payload UTF-8 tiếng Việt).
+- **Trình duyệt thật (`390×844` Portrait, `956×440` Landscape, `1280×800` 2 Tab song song, `0` console error):**
+  - **Joykey cách mép an toàn**: Ở Portrait `390×844` Joykey dịch vào `>= 38px`, ở Landscape `956×440` dịch vào `>= 44px` không chạm vùng vuốt Back của iOS/Android và không che nhân vật (**PASS**).
+  - **Online 2 Tab thật qua WSS (`broker.emqx.io:8084`)**: Tab 1 (Host) tạo phòng `9SXKQQ` → Tab 2 (Guest) mở `?room=9SXKQQ&b=0` bấm `Vào phòng` kết nối tức thì không qua WebRTC → Host bấm `BẮT ĐẦU TRẬN ĐẤU!` → cả 2 tab đồng thời vào sân thi đấu và đồng bộ tỷ số `0 : 1`, đồng hồ `⏱ 00:02` mượt mà (**PASS**).
+
+---
+
 ## Báo cáo Kiểm thử Sửa lỗi WebRTC, Chế độ Online 2vs2 & Đổi nút SPIKE (2026-12-04)
 - **Headless Node (`physics.test.mjs` 6/6, `full.test.mjs` 5/5, `node --check` toàn bộ JS, `test_2v2.mjs`):** **PASS 100%** — kiểm chứng 4 nhân vật 2vs2 (`p1`, `p1b`, `p2`, `p2b`) trên sân giữ nguyên `8.4`, chạm bóng tự do, thanh `SPIKE` tích riêng từng người chơi (`left` vs `left2`), và AI cặp phối hợp chạy ổn định.
 - **Trình duyệt thật (`1280×800` & Portrait `390×844`, `0` console error / pageerror):**

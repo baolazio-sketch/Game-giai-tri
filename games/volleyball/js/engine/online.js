@@ -1,28 +1,12 @@
-const PEER_PREFIX = 'arcade-volley-3d-';
-const PEER_CONFIG = {
-  debug: 0,
-  pingInterval: 4000,
-  config: {
-    iceCandidatePoolSize: 4,
-    iceTransportPolicy: 'all',
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:stun2.l.google.com:19302' },
-      { urls: 'stun:global.stun.twilio.com:3478' },
-      {
-        urls: [
-          'turn:openrelay.metered.ca:80',
-          'turn:openrelay.metered.ca:80?transport=tcp',
-          'turn:openrelay.metered.ca:443',
-          'turns:openrelay.metered.ca:443?transport=tcp'
-        ],
-        username: 'openrelayproject',
-        credential: 'openrelayproject'
-      }
-    ]
-  }
-};
+const BROKERS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://test.mosquitto.org:8081/mqtt'
+];
+
+const TOPIC_PREFIX = 'av3d/v2/';
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
 
 function randomRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -33,37 +17,269 @@ function randomRoomCode() {
   return out;
 }
 
-function loadScript(src) {
+function encodeVarInt(num) {
+  const out = [];
+  let x = num;
+  do {
+    let digit = x % 128;
+    x = Math.floor(x / 128);
+    if (x > 0) digit |= 0x80;
+    out.push(digit);
+  } while (x > 0);
+  return out;
+}
+
+function encodeUtf8String(str) {
+  const bytes = textEncoder.encode(str);
+  const out = new Uint8Array(2 + bytes.length);
+  out[0] = (bytes.length >> 8) & 0xff;
+  out[1] = bytes.length & 0xff;
+  out.set(bytes, 2);
+  return out;
+}
+
+export function encodeMqttConnect(clientId, keepAliveSec = 30) {
+  const protoName = encodeUtf8String('MQTT');
+  const clientBytes = encodeUtf8String(clientId);
+  const varHeaderLen = protoName.length + 4;
+  const remLen = varHeaderLen + clientBytes.length;
+  const remBytes = encodeVarInt(remLen);
+  const pkt = new Uint8Array(1 + remBytes.length + remLen);
+  let o = 0;
+  pkt[o++] = 0x10; // CONNECT
+  for (const b of remBytes) pkt[o++] = b;
+  pkt.set(protoName, o); o += protoName.length;
+  pkt[o++] = 0x04; // MQTT 3.1.1
+  pkt[o++] = 0x02; // Clean session
+  pkt[o++] = (keepAliveSec >> 8) & 0xff;
+  pkt[o++] = keepAliveSec & 0xff;
+  pkt.set(clientBytes, o);
+  return pkt;
+}
+
+export function encodeMqttSubscribe(packetId, topic) {
+  const topicBytes = encodeUtf8String(topic);
+  const remLen = 2 + topicBytes.length + 1;
+  const remBytes = encodeVarInt(remLen);
+  const pkt = new Uint8Array(1 + remBytes.length + remLen);
+  let o = 0;
+  pkt[o++] = 0x82; // SUBSCRIBE (QoS 1 flag required by spec)
+  for (const b of remBytes) pkt[o++] = b;
+  pkt[o++] = (packetId >> 8) & 0xff;
+  pkt[o++] = packetId & 0xff;
+  pkt.set(topicBytes, o); o += topicBytes.length;
+  pkt[o++] = 0x00; // Requested QoS 0
+  return pkt;
+}
+
+export function encodeMqttPublish(topic, payloadStr) {
+  const topicBytes = encodeUtf8String(topic);
+  const payloadBytes = textEncoder.encode(payloadStr);
+  const remLen = topicBytes.length + payloadBytes.length;
+  const remBytes = encodeVarInt(remLen);
+  const pkt = new Uint8Array(1 + remBytes.length + remLen);
+  let o = 0;
+  pkt[o++] = 0x30; // PUBLISH QoS 0
+  for (const b of remBytes) pkt[o++] = b;
+  pkt.set(topicBytes, o); o += topicBytes.length;
+  pkt.set(payloadBytes, o);
+  return pkt;
+}
+
+export function createMqttParser(onPacket) {
+  let buf = new Uint8Array(0);
+
+  return function push(chunk) {
+    const incoming = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
+    const merged = new Uint8Array(buf.length + incoming.length);
+    merged.set(buf, 0);
+    merged.set(incoming, buf.length);
+    buf = merged;
+
+    while (buf.length >= 2) {
+      let multiplier = 1;
+      let remLen = 0;
+      let idx = 1;
+      let complete = false;
+      while (idx < buf.length && idx <= 4) {
+        const byte = buf[idx++];
+        remLen += (byte & 0x7f) * multiplier;
+        if ((byte & 0x80) === 0) {
+          complete = true;
+          break;
+        }
+        multiplier *= 128;
+      }
+      if (!complete) break;
+      const totalLen = idx + remLen;
+      if (buf.length < totalLen) break;
+
+      const header = buf[0];
+      const type = header >> 4;
+      const flags = header & 0x0f;
+      const body = buf.subarray(idx, totalLen);
+      buf = buf.subarray(totalLen);
+
+      if (type === 2) {
+        // CONNACK
+        onPacket({ type: 'connack', returnCode: body[1] });
+      } else if (type === 3) {
+        // PUBLISH
+        const tLen = (body[0] << 8) | body[1];
+        const topic = textDecoder.decode(body.subarray(2, 2 + tLen));
+        const qos = (flags >> 1) & 0x03;
+        const pStart = 2 + tLen + (qos > 0 ? 2 : 0);
+        const payload = textDecoder.decode(body.subarray(pStart));
+        onPacket({ type: 'publish', topic, payload });
+      }
+    }
+  };
+}
+
+function connectMqttWs(url, subTopic, handlers) {
   return new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = src;
-    s.async = true;
-    s.onload = () => resolve();
-    s.onerror = () => reject(new Error('Failed to load ' + src));
-    document.head.appendChild(s);
+    let ws = null;
+    let settled = false;
+    let pingTimer = 0;
+    let connectTimeout = 0;
+    const clientId = 'av3d_' + Math.random().toString(36).slice(2, 10);
+
+    function clearTimers() {
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = 0; }
+      if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = 0; }
+    }
+
+    try {
+      ws = new WebSocket(url, 'mqtt');
+      ws.binaryType = 'arraybuffer';
+    } catch (err) {
+      reject(err);
+      return;
+    }
+
+    const parse = createMqttParser((pkt) => {
+      if (pkt.type === 'connack') {
+        if (pkt.returnCode === 0 && !settled) {
+          settled = true;
+          clearTimeout(connectTimeout);
+          connectTimeout = 0;
+          ws.send(encodeMqttSubscribe(1, subTopic));
+          pingTimer = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(new Uint8Array([0xc0, 0x00])); // PINGREQ
+            }
+          }, 15000);
+          resolve({
+            publish(topic, obj) {
+              if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(encodeMqttPublish(topic, JSON.stringify(obj)));
+              }
+            },
+            isOpen() {
+              return Boolean(ws && ws.readyState === WebSocket.OPEN);
+            },
+            close() {
+              clearTimers();
+              if (ws) {
+                try {
+                  if (ws.readyState === WebSocket.OPEN) ws.send(new Uint8Array([0xe0, 0x00]));
+                  ws.close();
+                } catch (_) {}
+                ws = null;
+              }
+            }
+          });
+        } else if (!settled) {
+          settled = true;
+          clearTimers();
+          try { ws.close(); } catch (_) {}
+          reject(new Error('CONNACK error ' + pkt.returnCode));
+        }
+      } else if (pkt.type === 'publish' && handlers.onMessage) {
+        try {
+          const parsed = JSON.parse(pkt.payload);
+          handlers.onMessage(parsed, pkt.topic);
+        } catch (_) {}
+      }
+    });
+
+    connectTimeout = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        clearTimers();
+        try { ws.close(); } catch (_) {}
+        reject(new Error('WS timeout'));
+      }
+    }, 5500);
+
+    ws.onopen = () => {
+      try {
+        ws.send(encodeMqttConnect(clientId, 30));
+      } catch (err) {
+        if (!settled) {
+          settled = true;
+          clearTimers();
+          reject(err);
+        }
+      }
+    };
+
+    ws.onmessage = (ev) => {
+      if (ev.data instanceof ArrayBuffer) {
+        parse(new Uint8Array(ev.data));
+      } else if (ev.data && typeof ev.data.arrayBuffer === 'function') {
+        ev.data.arrayBuffer().then((ab) => parse(new Uint8Array(ab))).catch(() => {});
+      }
+    };
+
+    ws.onerror = () => {
+      if (!settled) {
+        settled = true;
+        clearTimers();
+        reject(new Error('WS error'));
+      }
+    };
+
+    ws.onclose = () => {
+      clearTimers();
+      if (!settled) {
+        settled = true;
+        reject(new Error('WS closed'));
+      } else if (handlers.onClose) {
+        handlers.onClose();
+      }
+    };
   });
 }
 
 export function createOnlineManager(callbacks = {}) {
-  let peer = null;
-  let conn = null;
+  let client = null;
   let role = null; // 'host' | 'guest' | null
   let roomCode = '';
   let roomMode = 'p2p'; // 'p2p' | 'p2p2v2'
+  let brokerIdx = 0;
   let connected = false;
-  let openTimeoutId = 0;
+  let latestHostLoadout = null;
+  let guestCharCache = 'blaze';
+  let sessionToken = 0;
+  let guestId = '';
+  let lastPeerSeenAt = 0;
+  let heartbeatTimer = 0;
+  let joinPollTimer = 0;
   let wakeLock = null;
-  let retryCancelled = false;
+
+  function topicH2G(code = roomCode) { return `${TOPIC_PREFIX}${code}/h2g`; }
+  function topicG2H(code = roomCode) { return `${TOPIC_PREFIX}${code}/g2h`; }
 
   function emitStatus(text, isReady = false) {
-    if (callbacks.onStatus) callbacks.onStatus(text, { role, roomCode, roomMode, connected, isReady });
+    if (callbacks.onStatus) {
+      callbacks.onStatus(text, { role, roomCode, roomMode, brokerIdx, connected, isReady });
+    }
   }
 
-  function clearOpenTimeout() {
-    if (openTimeoutId) {
-      clearTimeout(openTimeoutId);
-      openTimeoutId = 0;
-    }
+  function clearLoops() {
+    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = 0; }
+    if (joinPollTimer) { clearInterval(joinPollTimer); joinPollTimer = 0; }
   }
 
   async function requestWakeLock() {
@@ -82,250 +298,331 @@ export function createOnlineManager(callbacks = {}) {
     }
   }
 
-  function onHostVisibility() {
-    if (typeof document !== 'undefined' && !document.hidden && role === 'host') {
-      requestWakeLock();
-      if (peer && !peer.destroyed && peer.disconnected) {
-        try { peer.reconnect(); } catch (_) {}
+  function handleHostMessage(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'join') {
+      if (connected && guestId && msg.guestId && msg.guestId !== guestId) return;
+      guestId = msg.guestId || 'guest';
+      lastPeerSeenAt = Date.now();
+      const wasConnected = connected;
+      connected = true;
+      if (msg.charId && callbacks.onGuestLoadout) {
+        callbacks.onGuestLoadout(msg.charId);
+      }
+      if (client && client.isOpen()) {
+        client.publish(topicH2G(), { type: 'welcome', loadout: latestHostLoadout });
+      }
+      if (!wasConnected) {
+        emitStatus(`🎮 Bạn bè đã vào phòng ${roomCode}! Bấm BẮT ĐẦU để chơi.`, true);
+        if (callbacks.onPeerJoined) callbacks.onPeerJoined();
+      }
+    } else if (msg.type === 'guest_char') {
+      lastPeerSeenAt = Date.now();
+      if (callbacks.onGuestLoadout) callbacks.onGuestLoadout(msg.charId);
+    } else if (msg.type === 'input') {
+      lastPeerSeenAt = Date.now();
+      if (callbacks.onGuestInput) callbacks.onGuestInput(msg.input);
+    } else if (msg.type === 'guest_ping') {
+      lastPeerSeenAt = Date.now();
+    } else if (msg.type === 'guest_leave') {
+      if (connected) {
+        connected = false;
+        guestId = '';
+        emitStatus(`⚠️ Bạn bè đã rời phòng ${roomCode}.`, false);
+        if (callbacks.onDisconnect) callbacks.onDisconnect('guest_left');
+      }
+    }
+  }
+
+  function handleGuestMessage(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    lastPeerSeenAt = Date.now();
+    if (msg.type === 'welcome') {
+      const firstJoin = !connected;
+      connected = true;
+      if (joinPollTimer) { clearInterval(joinPollTimer); joinPollTimer = 0; }
+      if (msg.loadout && msg.loadout.mode === 'p2p2v2') roomMode = 'p2p2v2';
+      if (callbacks.onHostWelcome) callbacks.onHostWelcome(msg.loadout);
+      if (firstJoin) {
+        emitStatus(`✅ Đã vào phòng ${roomCode}! Chờ chủ phòng bấm Bắt đầu.`, false);
+      }
+    } else if (msg.type === 'start') {
+      connected = true;
+      if (joinPollTimer) { clearInterval(joinPollTimer); joinPollTimer = 0; }
+      if (callbacks.onMatchStart) callbacks.onMatchStart(msg.loadout);
+    } else if (msg.type === 'snapshot') {
+      if (callbacks.onSnapshot) callbacks.onSnapshot(msg.s, msg.events || []);
+    } else if (msg.type === 'host_close') {
+      if (connected) {
+        connected = false;
+        emitStatus('⚠️ Chủ phòng đã đóng phòng.', false);
+        if (callbacks.onDisconnect) callbacks.onDisconnect('host_left');
+      }
+    }
+  }
+
+  async function openSocketWithFallback(subTopic, preferredIdx, onMessage, onClose) {
+    const order = [];
+    if (Number.isInteger(preferredIdx) && preferredIdx >= 0 && preferredIdx < BROKERS.length) {
+      order.push(preferredIdx);
+    }
+    for (let i = 0; i < BROKERS.length; i++) {
+      if (!order.includes(i)) order.push(i);
+    }
+    for (const idx of order) {
+      try {
+        const cli = await connectMqttWs(BROKERS[idx], subTopic, { onMessage, onClose });
+        return { cli, idx };
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  async function reconnectHostIfDropped(myToken) {
+    if (myToken !== sessionToken || role !== 'host' || !roomCode) return;
+    if (client && client.isOpen()) return;
+    try {
+      const res = await openSocketWithFallback(
+        topicG2H(roomCode),
+        brokerIdx,
+        handleHostMessage,
+        () => {
+          if (myToken === sessionToken && role === 'host') {
+            setTimeout(() => reconnectHostIfDropped(myToken), 1200);
+          }
+        }
+      );
+      if (!res || myToken !== sessionToken) {
+        res?.cli.close();
+        return;
+      }
+      client = res.cli;
+      brokerIdx = res.idx;
+      client.publish(topicH2G(roomCode), { type: 'host_ping' });
+    } catch (_) {}
+  }
+
+  function onVisibilityChange() {
+    if (typeof document !== 'undefined' && !document.hidden) {
+      if (role === 'host' && roomCode) {
+        requestWakeLock();
+        reconnectHostIfDropped(sessionToken);
+      } else if (role === 'guest' && roomCode && client && !client.isOpen()) {
+        joinRoom(roomCode, guestCharCache, roomMode, brokerIdx);
       }
     }
   }
 
   if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', onHostVisibility);
+    document.addEventListener('visibilitychange', onVisibilityChange);
   }
 
-  function cleanup() {
-    retryCancelled = true;
-    clearOpenTimeout();
+  function cleanup(notifyPeer = false) {
+    sessionToken += 1;
+    clearLoops();
     releaseWakeLock();
-    connected = false;
-    if (conn) {
-      try { conn.close(); } catch (_) {}
-      conn = null;
-    }
-    if (peer) {
-      try { peer.destroy(); } catch (_) {}
-      peer = null;
-    }
-    role = null;
-    roomCode = '';
-  }
-
-  async function ensurePeerJs() {
-    if (typeof window.Peer !== 'undefined') return true;
-    const cdns = [
-      'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
-      'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'
-    ];
-    for (const url of cdns) {
+    if (notifyPeer && client && client.isOpen() && roomCode) {
       try {
-        await loadScript(url);
-        if (typeof window.Peer !== 'undefined') return true;
+        if (role === 'host') client.publish(topicH2G(), { type: 'host_close' });
+        else if (role === 'guest') client.publish(topicG2H(), { type: 'guest_leave', guestId });
       } catch (_) {}
     }
-    emitStatus('⚠️ Không tải được thư viện P2P. Kiểm tra mạng hoặc tắt trình chặn script.', false);
-    return false;
+    if (client) {
+      client.close();
+      client = null;
+    }
+    connected = false;
+    role = null;
+    roomCode = '';
+    guestId = '';
   }
 
   async function createRoom(hostLoadout) {
-    emitStatus('⏳ Đang khởi tạo kết nối P2P...', false);
-    const ok = await ensurePeerJs();
-    if (!ok) return;
-
-    cleanup();
-    retryCancelled = false;
+    cleanup(true);
+    const myToken = sessionToken;
     role = 'host';
     roomMode = hostLoadout?.mode === 'p2p2v2' ? 'p2p2v2' : 'p2p';
     roomCode = randomRoomCode();
-    emitStatus(`⏳ Đang tạo phòng ${roomCode}...`, false);
+    latestHostLoadout = { ...hostLoadout, mode: roomMode };
+    emitStatus(`⏳ Đang tạo phòng ${roomCode} (WebSocket)...`, false);
     requestWakeLock();
 
-    try {
-      peer = new window.Peer(PEER_PREFIX + roomCode, PEER_CONFIG);
-    } catch (err) {
-      emitStatus(`❌ Không thể khởi tạo phòng: ${err.message || err}`, false);
+    const res = await openSocketWithFallback(
+      topicG2H(roomCode),
+      0,
+      handleHostMessage,
+      () => {
+        if (myToken === sessionToken && role === 'host') {
+          setTimeout(() => reconnectHostIfDropped(myToken), 1200);
+        }
+      }
+    );
+
+    if (myToken !== sessionToken) {
+      res?.cli.close();
+      return;
+    }
+    if (!res) {
+      emitStatus('❌ Không kết nối được máy chủ phòng chơi. Kiểm tra mạng Internet rồi thử lại.', false);
       return;
     }
 
-    openTimeoutId = setTimeout(() => {
-      if (peer && !peer.open) {
-        emitStatus('⚠️ Kết nối máy chủ tạo phòng quá lâu. Vui lòng bấm Tạo phòng lại.', false);
-      }
-    }, 12000);
+    client = res.cli;
+    brokerIdx = res.idx;
+    const modeTag = roomMode === 'p2p2v2' ? '2vs2' : '1v1';
+    emitStatus(`✅ Mã phòng ${modeTag}: ${roomCode} — Đang chờ bạn bè vào...`, false);
 
-    peer.on('open', () => {
-      clearOpenTimeout();
-      const modeTag = roomMode === 'p2p2v2' ? '2vs2' : '1v1';
-      emitStatus(`✅ Mã phòng ${modeTag}: ${roomCode} — Đang chờ bạn bè vào... (Giữ màn hình mở)`, false);
-    });
-
-    peer.on('connection', (incoming) => {
-      if (conn && conn.open) {
-        incoming.close();
-        return;
+    heartbeatTimer = setInterval(() => {
+      if (myToken !== sessionToken) return;
+      if (client && client.isOpen()) {
+        client.publish(topicH2G(roomCode), { type: 'host_ping' });
       }
-      conn = incoming;
-      conn.on('open', () => {
-        connected = true;
-        emitStatus(`🎮 Bạn bè đã vào phòng ${roomCode}! Bấm BẮT ĐẦU để chơi.`, true);
-        conn.send({ type: 'welcome', loadout: hostLoadout });
-        if (callbacks.onPeerJoined) callbacks.onPeerJoined();
-      });
-      conn.on('data', (msg) => {
-        if (!msg || typeof msg !== 'object') return;
-        if (msg.type === 'guest_char' && callbacks.onGuestLoadout) {
-          callbacks.onGuestLoadout(msg.charId);
-        } else if (msg.type === 'input' && callbacks.onGuestInput) {
-          callbacks.onGuestInput(msg.input);
-        }
-      });
-      conn.on('close', () => {
+      if (connected && lastPeerSeenAt > 0 && Date.now() - lastPeerSeenAt > 45000) {
         connected = false;
-        conn = null;
-        emitStatus(`⚠️ Bạn bè đã rời phòng ${roomCode}.`, false);
-        if (callbacks.onDisconnect) callbacks.onDisconnect('guest_left');
-      });
-    });
-
-    peer.on('disconnected', () => {
-      if (peer && !peer.destroyed) {
-        try { peer.reconnect(); } catch (_) {}
+        guestId = '';
+        emitStatus(`⚠️ Bạn bè bị mất kết nối khỏi phòng ${roomCode}.`, false);
+        if (callbacks.onDisconnect) callbacks.onDisconnect('guest_timeout');
       }
-    });
-
-    peer.on('error', (err) => {
-      clearOpenTimeout();
-      emitStatus(`❌ Lỗi P2P: ${err.type || err.message || 'Không kết nối được'}`, false);
-    });
+    }, 2500);
   }
 
-  function attemptGuestJoin(clean, guestCharId, attempt, maxAttempts) {
-    if (retryCancelled || connected) return;
-    if (attempt > 1) {
-      emitStatus(`🔄 Đang thử kết nối qua máy chủ trung gian (${attempt}/${maxAttempts})...`, false);
-    }
-
-    if (conn) {
-      try { conn.close(); } catch (_) {}
-      conn = null;
-    }
-    if (peer) {
-      try { peer.destroy(); } catch (_) {}
-      peer = null;
-    }
-
-    try {
-      peer = new window.Peer(PEER_CONFIG);
-    } catch (err) {
-      emitStatus(`❌ Lỗi khởi tạo kết nối: ${err.message || err}`, false);
-      return;
-    }
-
-    let settled = false;
-    const retryOrFail = (reasonType) => {
-      if (settled || connected || retryCancelled) return;
-      settled = true;
-      clearOpenTimeout();
-      if (attempt < maxAttempts) {
-        setTimeout(() => attemptGuestJoin(clean, guestCharId, attempt + 1, maxAttempts), 900);
-      } else if (reasonType === 'peer-unavailable') {
-        emitStatus(`❌ Không tìm thấy phòng ${clean}. Kiểm tra lại mã hoặc chủ phòng đã thoát/tắt tab.`, false);
-      } else {
-        emitStatus(`⚠️ Không thể xuyên mạng (NAT/WebRTC) vào phòng ${clean}. Hãy thử đổi WiFi/4G hoặc tạo phòng mới.`, false);
-      }
-    };
-
-    openTimeoutId = setTimeout(() => retryOrFail('timeout'), 6500);
-
-    peer.on('open', () => {
-      if (settled || retryCancelled) return;
-      const outgoing = peer.connect(PEER_PREFIX + clean, { reliable: true });
-      conn = outgoing;
-      outgoing.on('open', () => {
-        settled = true;
-        clearOpenTimeout();
-        connected = true;
-        emitStatus(`✅ Đã vào phòng ${clean}! Chờ chủ phòng bấm Bắt đầu.`, false);
-        outgoing.send({ type: 'guest_char', charId: guestCharId });
-      });
-      outgoing.on('data', (msg) => {
-        if (!msg || typeof msg !== 'object') return;
-        if (msg.type === 'welcome' && callbacks.onHostWelcome) {
-          callbacks.onHostWelcome(msg.loadout);
-        } else if (msg.type === 'start' && callbacks.onMatchStart) {
-          callbacks.onMatchStart(msg.loadout);
-        } else if (msg.type === 'snapshot' && callbacks.onSnapshot) {
-          callbacks.onSnapshot(msg.s, msg.events || []);
-        }
-      });
-      outgoing.on('close', () => {
-        if (!connected) return;
-        connected = false;
-        conn = null;
-        emitStatus('⚠️ Chủ phòng đã đóng kết nối.', false);
-        if (callbacks.onDisconnect) callbacks.onDisconnect('host_left');
-      });
-      outgoing.on('error', () => retryOrFail('conn-error'));
-    });
-
-    peer.on('error', (err) => {
-      retryOrFail(err?.type || 'error');
-    });
-  }
-
-  async function joinRoom(rawCode, guestCharId, preferredMode = 'p2p') {
+  async function joinRoom(rawCode, guestCharId, preferredMode = 'p2p', preferredBroker = null) {
     const clean = String(rawCode || '').trim().toUpperCase();
     if (!clean) {
       emitStatus('⚠️ Vui lòng nhập mã phòng.', false);
       return;
     }
-    emitStatus(`⏳ Đang kết nối tới phòng ${clean}...`, false);
-    const ok = await ensurePeerJs();
-    if (!ok) return;
 
-    cleanup();
-    retryCancelled = false;
+    cleanup(true);
+    const myToken = sessionToken;
     role = 'guest';
     roomCode = clean;
     roomMode = preferredMode === 'p2p2v2' ? 'p2p2v2' : 'p2p';
-    attemptGuestJoin(clean, guestCharId, 1, 3);
+    guestCharCache = guestCharId || 'blaze';
+    guestId = 'g_' + Math.random().toString(36).slice(2, 8);
+    emitStatus(`⏳ Đang vào phòng ${clean}...`, false);
+
+    const parsedBroker = Number.isInteger(Number(preferredBroker)) && preferredBroker !== null && preferredBroker !== ''
+      ? Number(preferredBroker)
+      : null;
+
+    const tryOrder = parsedBroker !== null && parsedBroker >= 0 && parsedBroker < BROKERS.length
+      ? [parsedBroker]
+      : [0, 1, 2];
+
+    for (let idxPos = 0; idxPos < tryOrder.length; idxPos++) {
+      if (myToken !== sessionToken || connected) return;
+      const bIdx = tryOrder[idxPos];
+      if (idxPos > 0) {
+        emitStatus(`🔄 Đang tìm phòng ${clean} trên máy chủ dự phòng (${idxPos + 1}/${tryOrder.length})...`, false);
+      }
+
+      let cli = null;
+      try {
+        cli = await connectMqttWs(BROKERS[bIdx], topicH2G(clean), {
+          onMessage: handleGuestMessage,
+          onClose: () => {
+            if (myToken === sessionToken && role === 'guest' && connected) {
+              connected = false;
+              emitStatus('⚠️ Mất kết nối máy chủ phòng. Bấm Vào phòng để kết nối lại.', false);
+              if (callbacks.onDisconnect) callbacks.onDisconnect('ws_closed');
+            }
+          }
+        });
+      } catch (_) {
+        continue;
+      }
+
+      if (myToken !== sessionToken) {
+        cli.close();
+        return;
+      }
+
+      if (client) client.close();
+      client = cli;
+      brokerIdx = bIdx;
+
+      const sendJoin = () => {
+        if (client && client.isOpen() && !connected) {
+          client.publish(topicG2H(clean), { type: 'join', guestId, charId: guestCharCache });
+        }
+      };
+
+      sendJoin();
+      let polls = 0;
+      const maxPolls = tryOrder.length === 1 ? 10 : 4;
+      await new Promise((resolve) => {
+        joinPollTimer = setInterval(() => {
+          if (myToken !== sessionToken || connected) {
+            clearInterval(joinPollTimer);
+            joinPollTimer = 0;
+            resolve();
+            return;
+          }
+          polls += 1;
+          if (polls >= maxPolls) {
+            clearInterval(joinPollTimer);
+            joinPollTimer = 0;
+            resolve();
+            return;
+          }
+          sendJoin();
+        }, 1100);
+      });
+
+      if (connected) {
+        heartbeatTimer = setInterval(() => {
+          if (myToken !== sessionToken || !connected) return;
+          if (client && client.isOpen()) {
+            client.publish(topicG2H(clean), { type: 'guest_ping', guestId });
+          }
+        }, 3000);
+        return;
+      }
+    }
+
+    if (myToken === sessionToken && !connected) {
+      emitStatus(`❌ Không tìm thấy phòng ${clean}. Hãy chắc chắn chủ phòng đang mở trang game rồi bấm "Vào phòng" lại.`, false);
+    }
   }
 
   function sendGuestChar(charId) {
-    if (role === 'guest' && conn && conn.open) {
-      conn.send({ type: 'guest_char', charId });
+    guestCharCache = charId;
+    if (role === 'guest' && connected && client && client.isOpen()) {
+      client.publish(topicG2H(), { type: 'guest_char', charId });
     }
   }
 
   function sendGuestInput(input) {
-    if (role === 'guest' && conn && conn.open) {
-      conn.send({ type: 'input', input });
+    if (role === 'guest' && connected && client && client.isOpen()) {
+      client.publish(topicG2H(), { type: 'input', input });
     }
   }
 
   function sendMatchStart(loadout) {
-    if (role === 'host' && conn && conn.open) {
-      conn.send({ type: 'start', loadout });
+    latestHostLoadout = { ...loadout };
+    if (role === 'host' && connected && client && client.isOpen()) {
+      client.publish(topicH2G(), { type: 'start', loadout });
     }
   }
 
   function sendHostLoadout(loadout) {
-    if (role === 'host' && conn && conn.open) {
-      conn.send({ type: 'welcome', loadout });
+    latestHostLoadout = { ...loadout };
+    if (role === 'host' && connected && client && client.isOpen()) {
+      client.publish(topicH2G(), { type: 'welcome', loadout });
     }
   }
 
   function sendSnapshot(snapshot, events = []) {
-    if (role === 'host' && conn && conn.open) {
-      conn.send({ type: 'snapshot', s: snapshot, events });
+    if (role === 'host' && connected && client && client.isOpen()) {
+      client.publish(topicH2G(), { type: 'snapshot', s: snapshot, events });
     }
   }
 
   function getInviteUrl() {
     if (!roomCode) return '';
     const modeParam = roomMode === 'p2p2v2' ? '&mode=p2p2v2' : '';
-    return `${window.location.origin}${window.location.pathname}?room=${roomCode}${modeParam}`;
+    return `${window.location.origin}${window.location.pathname}?room=${roomCode}${modeParam}&b=${brokerIdx}`;
   }
 
   return {
@@ -339,7 +636,7 @@ export function createOnlineManager(callbacks = {}) {
     getInviteUrl,
     cleanup,
     getState() {
-      return { role, roomCode, roomMode, connected };
+      return { role, roomCode, roomMode, brokerIdx, connected };
     }
   };
 }

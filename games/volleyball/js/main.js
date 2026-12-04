@@ -330,7 +330,7 @@ ui = createUiController(initialSettings, {
     }
   },
   onP2pJoin(code, guestCharId, mode) {
-    online.joinRoom(code, guestCharId, mode);
+    online.joinRoom(code, guestCharId, mode, invitedBroker);
   },
   onSettingsChange(cfg) {
     const saved = saveSettings(cfg);
@@ -409,10 +409,10 @@ ui = createUiController(initialSettings, {
   }
 });
 
-// Auto-open Online mode if invited via ?room=CODE (&mode=p2p2v2)
 const urlParams = new URLSearchParams(window.location.search);
 const invitedRoom = urlParams.get('room');
 const invitedMode = urlParams.get('mode') === 'p2p2v2' ? 'p2p2v2' : 'p2p';
+const invitedBroker = urlParams.get('b');
 if (invitedRoom) {
   ui.selectMode(invitedMode);
   ui.setP2pRoomCode(invitedRoom.toUpperCase());

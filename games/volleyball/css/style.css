@@ -25,6 +25,8 @@ body {
   min-height: 100dvh;
   height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-x: none;
   background: var(--bg);
   color: var(--text);
   font-family: 'Baloo 2', system-ui, -apple-system, sans-serif;
@@ -37,6 +39,7 @@ body {
   height: 100%;
   height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
 }
 
 canvas#gl {
@@ -396,8 +399,8 @@ canvas#gl {
   align-items: flex-start;
   justify-content: flex-end;
   gap: 6px;
-  padding-left: max(18px, calc(env(safe-area-inset-left) + 10px));
-  padding-bottom: max(14px, calc(env(safe-area-inset-bottom) + 6px));
+  padding-left: max(42px, calc(env(safe-area-inset-left) + 34px));
+  padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));
   transition: top 0.24s ease, left 0.24s ease, right 0.24s ease, width 0.24s ease, padding 0.24s ease;
 }
 
@@ -406,7 +409,7 @@ canvas#gl {
   right: 0;
   align-items: flex-end;
   padding-left: 0;
-  padding-right: max(18px, calc(env(safe-area-inset-right) + 10px));
+  padding-right: max(42px, calc(env(safe-area-inset-right) + 34px));
 }
 
 .touch-joy-base {
@@ -1342,9 +1345,13 @@ canvas#gl {
     top: 54dvh;
     bottom: 0;
     left: 0;
-    width: 48vw;
-    padding-left: max(14px, env(safe-area-inset-left));
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    width: 50vw;
+    padding-left: max(38px, calc(env(safe-area-inset-left) + 32px));
+    padding-bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
+  }
+  #touch-controls.left-handed .touch-move-zone {
+    padding-left: 0;
+    padding-right: max(38px, calc(env(safe-area-inset-right) + 32px));
   }
   .touch-joy-base { width: 118px; height: 118px; }
   .touch-move-knob { width: 48px; height: 48px; }
@@ -1386,9 +1393,13 @@ canvas#gl {
   .touch-move-zone {
     top: 28dvh;
     bottom: 0;
-    width: 34vw;
-    padding-left: max(12px, env(safe-area-inset-left));
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    width: 36vw;
+    padding-left: max(44px, calc(env(safe-area-inset-left) + 28px));
+    padding-bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px));
+  }
+  #touch-controls.left-handed .touch-move-zone {
+    padding-left: 0;
+    padding-right: max(44px, calc(env(safe-area-inset-right) + 28px));
   }
   .touch-joy-base { width: 102px; height: 102px; }
   .touch-move-knob { width: 42px; height: 42px; }
