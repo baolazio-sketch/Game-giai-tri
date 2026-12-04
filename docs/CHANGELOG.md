@@ -4,6 +4,15 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Online P2P Update] — 2026-12-04 — Mời bạn bè chơi trực tuyến qua mã phòng & link
+### Thay đổi
+- Thêm chế độ **🌐 Online P2P** vào `games/volleyball/` (`js/engine/online.js`, `index.html`, `css/style.css`, `js/render/ui.js`, `js/main.js`, `js/engine/match.js`, `js/engine/storage.js`):
+  - Dùng WebRTC (`PeerJS 1.5.4`), chạy trực tiếp trên GitHub Pages **không cần backend server**, không sảnh chờ công cộng, không tài khoản/cookie.
+  - Chủ phòng bấm **✨ Tạo phòng mới** nhận mã 6 ký tự và **🔗 Copy Link mời** (`?room=XXXXXX`).
+  - Bạn bè mở link tự động chọn tab **🌐 Online P2P**, điền sẵn mã phòng, chọn nhân vật chibi riêng và đấu trực tiếp 1v1 (Host xử lý vật lý 120Hz chuẩn, đồng bộ snapshot + hiệu ứng + âm thanh cho Guest).
+
+---
+
 ## [Phases 2–7] — 2026-12-04 — Phát hành hoàn chỉnh Arcade Volleyball 3D
 ### Thay đổi
 - **Phase 2 (Input, AI 3 mức & AFK 10s):**

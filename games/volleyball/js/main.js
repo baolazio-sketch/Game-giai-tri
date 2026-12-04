@@ -4,6 +4,7 @@ import { createGameLoop } from './engine/loop.js';
 import { createMatchController } from './engine/match.js';
 import { createInputManager } from './engine/input.js';
 import { createAudioManager } from './engine/audio.js';
+import { createOnlineManager } from './engine/online.js';
 import { loadSettings, saveSettings } from './engine/storage.js';
 import { createSceneRenderer } from './render/renderer.js';
 import { createUiController } from './render/ui.js';
@@ -39,6 +40,124 @@ sceneRenderer.setBgEffectsEnabled(initialSettings.bgEffectsEnabled);
 sceneRenderer.sync(match.state, 0);
 
 let loop = null;
+let ui = null;
+let guestLatestInput = { left: false, right: false, up: false, down: false, action: false, combo: false };
+let netSendAcc = 0;
+let pendingNetEvents = [];
+
+function buildSnapshot(s) {
+  return {
+    mode: s.mode,
+    winScore: s.winScore,
+    leftCharId: s.leftCharId,
+    rightCharId: s.rightCharId,
+    arenaId: s.arenaId,
+    ballId: s.ballId,
+    phase: s.phase,
+    paused: s.paused,
+    scores: { left: s.scores.left, right: s.scores.right },
+    rallyCount: s.rallyCount,
+    bestRally: s.bestRally,
+    lastPointWinner: s.lastPointWinner,
+    serveSide: s.serveSide,
+    winner: s.winner,
+    winReason: s.winReason,
+    comboEnergy: { left: s.comboEnergy.left, right: s.comboEnergy.right },
+    comboCharged: { left: s.comboCharged.left, right: s.comboCharged.right },
+    afk: {
+      left: { timer: s.afk.left.timer, warned: s.afk.left.warned },
+      right: { timer: s.afk.right.timer, warned: s.afk.right.warned }
+    },
+    phys: {
+      p1: { x: s.phys.p1.x, y: s.phys.p1.y, vx: s.phys.p1.vx, vy: s.phys.p1.vy, onGround: s.phys.p1.onGround, diveTimer: s.phys.p1.diveTimer, diveDir: s.phys.p1.diveDir },
+      p2: { x: s.phys.p2.x, y: s.phys.p2.y, vx: s.phys.p2.vx, vy: s.phys.p2.vy, onGround: s.phys.p2.onGround, diveTimer: s.phys.p2.diveTimer, diveDir: s.phys.p2.diveDir },
+      ball: { x: s.phys.ball.x, y: s.phys.ball.y, vx: s.phys.ball.vx, vy: s.phys.ball.vy, rot: s.phys.ball.rot, isStrike: s.phys.ball.isStrike, comboFx: s.phys.ball.comboFx }
+    }
+  };
+}
+
+function applyRemoteSnapshot(snap, events) {
+  const s = match.state;
+  s.mode = snap.mode;
+  s.winScore = snap.winScore;
+  s.leftCharId = snap.leftCharId;
+  s.rightCharId = snap.rightCharId;
+  s.arenaId = snap.arenaId;
+  s.ballId = snap.ballId;
+  s.phase = snap.phase;
+  s.paused = snap.paused;
+  s.scores.left = snap.scores.left;
+  s.scores.right = snap.scores.right;
+  s.rallyCount = snap.rallyCount;
+  s.bestRally = snap.bestRally;
+  s.lastPointWinner = snap.lastPointWinner;
+  s.serveSide = snap.serveSide;
+  s.winner = snap.winner;
+  s.winReason = snap.winReason;
+  s.comboEnergy.left = snap.comboEnergy.left;
+  s.comboEnergy.right = snap.comboEnergy.right;
+  s.comboCharged.left = snap.comboCharged.left;
+  s.comboCharged.right = snap.comboCharged.right;
+  s.afk.left.timer = snap.afk.left.timer;
+  s.afk.left.warned = snap.afk.left.warned;
+  s.afk.right.timer = snap.afk.right.timer;
+  s.afk.right.warned = snap.afk.right.warned;
+
+  Object.assign(s.phys.p1, snap.phys.p1);
+  Object.assign(s.phys.p2, snap.phys.p2);
+  Object.assign(s.phys.ball, snap.phys.ball);
+
+  if (events && events.length > 0) {
+    sceneRenderer.handleEvents(events);
+    audio.handleEvents(events);
+  }
+  if (s.phase === 'match_over') {
+    syncPauseAndInputLock();
+  }
+  ui.updateFromMatch(s);
+}
+
+const online = createOnlineManager({
+  onStatus(text, meta) {
+    if (ui) ui.setP2pStatus(text, meta);
+  },
+  onGuestLoadout(charId) {
+    match.setLoadout({ rightCharId: charId });
+    if (ui) ui.syncGuestLoadout({ rightCharId: charId });
+  },
+  onGuestInput(inp) {
+    if (inp && typeof inp === 'object') {
+      guestLatestInput = inp;
+    }
+  },
+  onHostWelcome(loadout) {
+    if (loadout) {
+      match.setLoadout(loadout);
+      if (ui) ui.syncGuestLoadout(loadout);
+    }
+  },
+  onMatchStart(loadout) {
+    audio.unlock();
+    sceneRenderer.clearVfx();
+    match.startMatch({ ...loadout, mode: 'p2p' });
+    audio.setTheme(getArenaById(loadout.arenaId).bgmTheme);
+    syncPauseAndInputLock();
+    ui.updateFromMatch(match.state);
+    syncFocusForState();
+  },
+  onSnapshot(snap, events) {
+    applyRemoteSnapshot(snap, events);
+  },
+  onDisconnect() {
+    if (match.state.mode === 'p2p' && match.state.phase !== 'menu') {
+      sceneRenderer.clearVfx();
+      match.returnToMenu();
+      audio.setTheme('menu');
+      syncPauseAndInputLock();
+      ui.updateFromMatch(match.state);
+    }
+  }
+});
 
 function syncPauseAndInputLock() {
   const locked = match.state.phase === 'menu' || match.state.paused || match.state.phase === 'match_over';
@@ -57,7 +176,7 @@ function syncFocusForState() {
   }
 }
 
-const ui = createUiController(initialSettings, {
+ui = createUiController(initialSettings, {
   onStart(cfg) {
     audio.unlock();
     saveSettings({
@@ -70,11 +189,23 @@ const ui = createUiController(initialSettings, {
       ballId: cfg.ballId
     });
     sceneRenderer.clearVfx();
+    guestLatestInput = { left: false, right: false, up: false, down: false, action: false, combo: false };
+    pendingNetEvents = [];
     match.startMatch(cfg);
     audio.setTheme(getArenaById(cfg.arenaId).bgmTheme);
     syncPauseAndInputLock();
     ui.updateFromMatch(match.state);
     syncFocusForState();
+
+    if (cfg.mode === 'p2p' && online.getState().role === 'host') {
+      online.sendMatchStart({
+        winScore: cfg.winScore,
+        leftCharId: cfg.leftCharId,
+        rightCharId: cfg.rightCharId,
+        arenaId: cfg.arenaId,
+        ballId: cfg.ballId
+      });
+    }
   },
   onLoadoutPreview(cfg) {
     saveSettings({
@@ -85,6 +216,47 @@ const ui = createUiController(initialSettings, {
       ballId: cfg.ballId
     });
     match.setLoadout(cfg);
+    const net = online.getState();
+    if (net.connected && net.role === 'guest') {
+      online.sendGuestChar(cfg.rightCharId);
+    } else if (net.connected && net.role === 'host') {
+      online.sendHostLoadout({
+        winScore: cfg.winScore,
+        leftCharId: cfg.leftCharId,
+        arenaId: cfg.arenaId,
+        ballId: cfg.ballId
+      });
+    }
+  },
+  onP2pCreate(cfg) {
+    online.createRoom({
+      winScore: cfg.winScore,
+      leftCharId: cfg.leftCharId,
+      rightCharId: cfg.rightCharId,
+      arenaId: cfg.arenaId,
+      ballId: cfg.ballId
+    });
+  },
+  async onP2pCopy() {
+    const url = online.getInviteUrl();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      ui.setP2pStatus(`📋 Đã copy link mời! Gửi link này cho bạn bè vào phòng ${online.getState().roomCode}.`, {
+        role: online.getState().role,
+        isReady: online.getState().connected,
+        roomCode: online.getState().roomCode
+      });
+    } catch (_) {
+      ui.setP2pStatus(`Link mời: ${url}`, {
+        role: online.getState().role,
+        isReady: online.getState().connected,
+        roomCode: online.getState().roomCode
+      });
+    }
+  },
+  onP2pJoin(code, guestCharId) {
+    online.joinRoom(code, guestCharId);
   },
   onSettingsChange(cfg) {
     const saved = saveSettings(cfg);
@@ -110,6 +282,7 @@ const ui = createUiController(initialSettings, {
     syncFocusForState();
   },
   onRestart() {
+    if (match.state.mode === 'p2p' && online.getState().role === 'guest') return;
     audio.unlock();
     ui.closeSettings();
     sceneRenderer.clearVfx();
@@ -117,6 +290,15 @@ const ui = createUiController(initialSettings, {
     syncPauseAndInputLock();
     ui.updateFromMatch(match.state);
     syncFocusForState();
+    if (match.state.mode === 'p2p' && online.getState().role === 'host') {
+      online.sendMatchStart({
+        winScore: match.state.winScore,
+        leftCharId: match.state.leftCharId,
+        rightCharId: match.state.rightCharId,
+        arenaId: match.state.arenaId,
+        ballId: match.state.ballId
+      });
+    }
   },
   onResetPracticeBall() {
     sceneRenderer.clearVfx();
@@ -140,18 +322,44 @@ const ui = createUiController(initialSettings, {
   }
 });
 
+// Auto-open Online P2P mode if invited via ?room=CODE
+const invitedRoom = new URLSearchParams(window.location.search).get('room');
+if (invitedRoom) {
+  ui.selectMode('p2p');
+  ui.setP2pRoomCode(invitedRoom.toUpperCase());
+  ui.setP2pStatus(`🔗 Đã nhận mã phòng ${invitedRoom.toUpperCase()}. Bấm "Vào phòng" để kết nối!`);
+}
+
 let hudSyncAcc = 0;
 
 loop = createGameLoop({
   fixedDt: FIXED_DT,
   maxFrameDt: MAX_FRAME_DT,
   onFixedStep(dt) {
+    const net = online.getState();
+
+    // P2P Guest sends local inputs & waits for authoritative Host snapshots
+    if (match.state.mode === 'p2p' && net.role === 'guest') {
+      netSendAcc += dt;
+      if (netSendAcc >= 1 / 45) {
+        netSendAcc = 0;
+        const { p1 } = input.readInputs('ai');
+        online.sendGuestInput(p1);
+      }
+      return;
+    }
+
     const { p1, p2 } = input.readInputs(match.state.mode);
-    const { events } = match.step(dt, p1, p2);
+    const effectiveP2 = (match.state.mode === 'p2p') ? guestLatestInput : p2;
+    const { events } = match.step(dt, p1, effectiveP2);
     hudSyncAcc += dt;
+
     if (events.length > 0) {
       sceneRenderer.handleEvents(events);
       audio.handleEvents(events);
+      if (match.state.mode === 'p2p' && net.role === 'host') {
+        pendingNetEvents.push(...events);
+      }
       if (match.state.phase === 'match_over') {
         syncPauseAndInputLock();
       }
@@ -160,6 +368,15 @@ loop = createGameLoop({
     } else if (hudSyncAcc >= 0.1) {
       hudSyncAcc = 0;
       ui.updateFromMatch(match.state);
+    }
+
+    if (match.state.mode === 'p2p' && net.role === 'host') {
+      netSendAcc += dt;
+      if (netSendAcc >= 1 / 36 || pendingNetEvents.length > 0) {
+        netSendAcc = 0;
+        online.sendSnapshot(buildSnapshot(match.state), pendingNetEvents);
+        pendingNetEvents = [];
+      }
     }
   },
   onRender(_alpha, renderDt) {
@@ -194,8 +411,7 @@ function onResize() {
 function onVisibilityChange() {
   if (document.hidden) {
     input.clearAll();
-    // Auto-pause active match so tab-switching never triggers unfair AFK forfeit
-    if (match.state.phase !== 'menu' && match.state.phase !== 'match_over' && !match.state.paused) {
+    if (match.state.mode !== 'p2p' && match.state.phase !== 'menu' && match.state.phase !== 'match_over' && !match.state.paused) {
       match.setPaused(true);
       syncPauseAndInputLock();
       ui.updateFromMatch(match.state);
@@ -209,6 +425,7 @@ window.addEventListener('resize', onResize);
 document.addEventListener('visibilitychange', onVisibilityChange);
 window.addEventListener('pagehide', () => {
   loop.stop();
+  online.cleanup();
   input.dispose();
   audio.dispose();
   sceneRenderer.dispose();

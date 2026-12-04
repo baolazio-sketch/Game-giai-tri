@@ -127,7 +127,7 @@ export function createMatchController() {
     arenaId = state.arenaId,
     ballId = state.ballId
   } = {}) {
-    state.mode = ['practice', 'ai', 'pvp'].includes(mode) ? mode : 'practice';
+    state.mode = ['practice', 'ai', 'pvp', 'p2p'].includes(mode) ? mode : 'practice';
     state.winScore = validateWinScore(Number(winScore));
     setLoadout({ leftCharId, rightCharId, arenaId, ballId, difficulty });
 
@@ -237,7 +237,7 @@ export function createMatchController() {
 
     const effectiveP2Input = state.mode === 'ai'
       ? ai.step(phys, dt, { canCombo: combo.canActivate('right') })
-      : state.mode === 'pvp'
+      : (state.mode === 'pvp' || state.mode === 'p2p')
         ? p2Input
         : (p2Input === NEUTRAL_INPUT ? ai.step(phys, dt, { canCombo: false }) : p2Input);
 
@@ -349,7 +349,7 @@ export function createMatchController() {
     // AFK check ONLY during active match play (disabled in Practice Mode)
     if (!isPractice && state.phase === 'playing') {
       const forfeitedLeft = updateAfkForSide('left', phys.p1, p1Input, dt, events);
-      if (!forfeitedLeft && state.mode === 'pvp') {
+      if (!forfeitedLeft && (state.mode === 'pvp' || state.mode === 'p2p')) {
         updateAfkForSide('right', phys.p2, effectiveP2Input, dt, events);
       }
     }

@@ -49,6 +49,13 @@ export function createUiController(initialSettings, handlers) {
   const hudP2Fill = document.getElementById('hud-p2-fill');
 
   const aiDiffSection = document.getElementById('ai-diff-section');
+  const p2pPanel = document.getElementById('p2p-panel');
+  const btnP2pCreate = document.getElementById('btn-p2p-create');
+  const btnP2pCopy = document.getElementById('btn-p2p-copy');
+  const p2pCodeInput = document.getElementById('p2p-code-input');
+  const btnP2pJoin = document.getElementById('btn-p2p-join');
+  const p2pStatusEl = document.getElementById('p2p-status');
+
   const scoreSection = document.getElementById('win-score-section');
   const charFilterRow = document.getElementById('char-filter-row');
   const charGrid = document.getElementById('char-grid');
@@ -83,6 +90,8 @@ export function createUiController(initialSettings, handlers) {
   let activeGroup = 'all';
   let settingsOpen = false;
   let rotateDismissed = false;
+  let p2pReady = false;
+  let p2pRole = null;
 
   const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
   let touchEnabled = isTouchDevice;
@@ -111,10 +120,22 @@ export function createUiController(initialSettings, handlers) {
 
     const isPractice = cfg.mode === 'practice';
     const isAi = cfg.mode === 'ai';
+    const isP2p = cfg.mode === 'p2p';
     scoreSection.classList.toggle('dimmed', isPractice);
     scorePills.forEach((b) => { b.disabled = isPractice; });
     aiDiffSection.classList.toggle('dimmed', !isAi);
     diffTabs.forEach((b) => { b.disabled = !isAi; });
+    p2pPanel.classList.toggle('hidden', !isP2p);
+
+    if (isP2p) {
+      btnStart.disabled = !(p2pRole === 'host' && p2pReady);
+      btnStart.textContent = p2pRole === 'guest'
+        ? 'ĐANG CHỜ CHỦ PHÒNG...'
+        : (p2pReady ? 'BẮT ĐẦU TRẬN ĐẤU!' : 'TẠO HOẶC VÀO PHÒNG TRƯỚC');
+    } else {
+      btnStart.disabled = false;
+      btnStart.textContent = 'BẮT ĐẦU TRẬN ĐẤU!';
+    }
   }
 
   function renderCharacterFilters() {
@@ -315,6 +336,18 @@ export function createUiController(initialSettings, handlers) {
     rotateHint.classList.remove('show');
   });
 
+  btnP2pCreate.addEventListener('click', () => {
+    if (handlers.onP2pCreate) handlers.onP2pCreate(cfg);
+  });
+
+  btnP2pCopy.addEventListener('click', () => {
+    if (handlers.onP2pCopy) handlers.onP2pCopy();
+  });
+
+  btnP2pJoin.addEventListener('click', () => {
+    if (handlers.onP2pJoin) handlers.onP2pJoin(p2pCodeInput.value, cfg.rightCharId);
+  });
+
   syncModeDiffScoreUI();
   renderCharacterFilters();
   renderCharacterGrid();
@@ -329,6 +362,31 @@ export function createUiController(initialSettings, handlers) {
       return settingsOpen;
     },
     closeSettings,
+    selectMode(mode) {
+      cfg.mode = mode;
+      syncModeDiffScoreUI();
+    },
+    setP2pRoomCode(code) {
+      p2pCodeInput.value = code || '';
+      btnP2pCopy.disabled = !code;
+    },
+    setP2pStatus(text, { role = null, isReady = false, roomCode = '' } = {}) {
+      p2pStatusEl.textContent = text;
+      p2pRole = role;
+      p2pReady = isReady;
+      if (roomCode) {
+        p2pCodeInput.value = roomCode;
+        btnP2pCopy.disabled = role !== 'host';
+      }
+      syncModeDiffScoreUI();
+    },
+    syncGuestLoadout(loadout) {
+      if (!loadout) return;
+      Object.assign(cfg, loadout);
+      syncModeDiffScoreUI();
+      renderCharacterGrid();
+      renderArenaAndBallGrids();
+    },
     updateFromMatch(matchState) {
       const inMenu = matchState.phase === 'menu';
       const inPause = !inMenu && matchState.paused && matchState.phase !== 'match_over';
@@ -357,7 +415,9 @@ export function createUiController(initialSettings, handlers) {
         setText(hudScoreLeft, String(matchState.scores.left));
         setText(hudScoreRight, String(matchState.scores.right));
         const diffLabel = matchState.difficulty === 'easy' ? 'Dễ' : matchState.difficulty === 'hard' ? 'Khó' : 'Vừa';
-        const modeLabel = matchState.mode === 'ai' ? `1P vs AI (${diffLabel})` : '2P Cùng Máy';
+        const modeLabel = matchState.mode === 'ai'
+          ? `1P vs AI (${diffLabel})`
+          : (matchState.mode === 'p2p' ? 'Online P2P' : '2P Cùng Máy');
         setText(hudModeBadge, `${modeLabel} • ${matchState.winScore} điểm`);
       }
 

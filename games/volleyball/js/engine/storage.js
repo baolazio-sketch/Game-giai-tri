@@ -38,7 +38,7 @@ function validId(list, id, fallback) {
 
 export function sanitizeSettings(raw) {
   const src = (raw && typeof raw === 'object') ? raw : {};
-  const mode = ['practice', 'ai', 'pvp'].includes(src.mode) ? src.mode : DEFAULT_SETTINGS.mode;
+  const mode = ['practice', 'ai', 'pvp', 'p2p'].includes(src.mode) ? src.mode : DEFAULT_SETTINGS.mode;
   const difficulty = AI_DIFFICULTIES.includes(src.difficulty) ? src.difficulty : DEFAULT_SETTINGS.difficulty;
   const winScore = WIN_SCORE_OPTIONS.includes(Number(src.winScore)) ? Number(src.winScore) : DEFAULT_SETTINGS.winScore;
 

@@ -494,6 +494,66 @@ canvas#gl {
   gap: 6px;
 }
 
+.mode-grid-4 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.p2p-panel {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.p2p-panel.hidden {
+  display: none;
+}
+
+.p2p-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.p2p-row .option-btn {
+  flex: 1;
+}
+
+.p2p-input {
+  flex: 1.4;
+  min-width: 0;
+  background: #0b1222;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  padding: 8px 10px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  outline: none;
+}
+
+.p2p-input:focus {
+  border-color: var(--cyan);
+}
+
+.p2p-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde047;
+  min-height: 18px;
+}
+
+.primary-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
 .option-btn {
   background: #0f172a;
   border: 2px solid rgba(255, 255, 255, 0.1);

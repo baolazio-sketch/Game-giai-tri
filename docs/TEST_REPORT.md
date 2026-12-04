@@ -42,6 +42,7 @@ Quy ước trạng thái theo Mục 15.7 Master Brief:
 | 15.5 | Chế độ chơi, AI, Pause, AFK & Lưu cài đặt | Kiểm tra Practice, 1P vs AI (`Khó`), 2P Cùng máy, `5/10/15` điểm; AFK hiện `#afk-banner` ở giây 7 (`3s`) và kết thúc trận tại giây 10; reload giữ nguyên nhân vật/sân/bóng/âm thanh/đồ họa/tay cầm. | **PASS** |
 | 15.6 | Responsive Desktop, Portrait & Landscape | Desktop `1280×800`, Mobile Portrait `390×844` (có `#rotate-hint` tắt được) và Mobile Landscape `844×390` (topbar icon-only cách xa bảng điểm, 0 tràn ngang, 0 console error). | **PASS** |
 | 15.6 | Kiểm thử thiết bị cảm ứng thật vật lý | Chạy trên trình duyệt giả lập viewport & pointer events tại VM Linux (không có thiết bị iPhone/Android vật lý kết nối trực tiếp để thử đa điểm bằng ngón tay thật). | **PARTIAL** |
+| Online | Chế độ **🌐 Online P2P** (tạo phòng & link mời `?room=`) | Mở tab `🌐 Online P2P`, bấm `✨ Tạo phòng mới` sinh mã 6 ký tự (`T3C6TH`), bật nút `🔗 Copy Link mời`; mở `?room=TEST99` tự chọn tab P2P & điền sẵn `TEST99`; 0 console error. *(Ghi chú: đã test tạo phòng & auto-fill link; chưa test 2 tab kết nối đồng thời với nhau).* | **PASS** |
 
 ---
 
