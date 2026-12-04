@@ -6,7 +6,150 @@ import {
   PLAYER_R,
   BALL_R
 } from '../config.js';
+import { getCharacterById } from '../content/characters.js';
+import { getArenaById } from '../content/arenas.js';
+import { getBallById } from '../content/balls.js';
+import { createChibiRig, updateChibiRig, disposeChibiRig } from './chibiRig.js';
 import { createVfxManager } from './vfx.js';
+
+function buildBallTexture(ballDef) {
+  const THREE = window.THREE;
+  const W = 256;
+  const H = 128;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const cols = ballDef.colors;
+
+  if (ballDef.pattern === 'split') {
+    ctx.fillStyle = cols[0];
+    ctx.fillRect(0, 0, W, H * 0.48);
+    ctx.fillStyle = cols[1];
+    ctx.fillRect(0, H * 0.52, W, H * 0.48);
+    ctx.fillStyle = cols[2];
+    ctx.fillRect(0, H * 0.46, W, H * 0.08);
+    ctx.beginPath();
+    ctx.arc(W * 0.5, H * 0.5, 16, 0, Math.PI * 2);
+    ctx.fillStyle = cols[1];
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = cols[2];
+    ctx.stroke();
+  } else if (ballDef.pattern === 'rainbow') {
+    const bandH = H / cols.length;
+    cols.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(0, i * bandH, W, bandH + 1);
+    });
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 3;
+    for (let x = 0; x < W; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.bezierCurveTo(x + 20, H * 0.3, x - 20, H * 0.7, x, H);
+      ctx.stroke();
+    }
+  } else if (ballDef.pattern === 'rings') {
+    ctx.fillStyle = cols[0];
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = cols[1];
+    ctx.fillRect(0, H * 0.22, W, 10);
+    ctx.fillStyle = cols[2];
+    ctx.fillRect(0, H * 0.72, W, 10);
+    ctx.strokeStyle = cols[1];
+    ctx.lineWidth = 4;
+    ctx.strokeRect(0, H * 0.46, W, 8);
+  } else if (ballDef.pattern === 'flame') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, cols[0]);
+    g.addColorStop(0.55, cols[1]);
+    g.addColorStop(1, cols[2]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = cols[2];
+    for (let x = 0; x < W; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, H);
+      ctx.lineTo(x + 16, H * 0.32);
+      ctx.lineTo(x + 32, H);
+      ctx.fill();
+    }
+  } else if (ballDef.pattern === 'crystal') {
+    ctx.fillStyle = cols[0];
+    ctx.fillRect(0, 0, W, H);
+    for (let x = 0; x < W; x += 32) {
+      ctx.fillStyle = (x / 32) % 2 === 0 ? cols[1] : cols[2];
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 32, H * 0.5);
+      ctx.lineTo(x, H);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (ballDef.pattern === 'stars') {
+    ctx.fillStyle = cols[0];
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = cols[1];
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.ellipse(W * 0.5, H * 0.5, W * 0.45, 22, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = cols[2];
+    for (let i = 0; i < 24; i++) {
+      const sx = ((i * 53) % W);
+      const sy = ((i * 37) % H);
+      ctx.beginPath();
+      ctx.arc(sx, sy, (i % 3) + 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (ballDef.pattern === 'spots') {
+    ctx.fillStyle = cols[0];
+    ctx.fillRect(0, 0, W, H);
+    const pts = [[32, 34, 14], [96, 80, 18], [164, 42, 16], [220, 90, 14], [60, 96, 11], [130, 26, 12]];
+    pts.forEach(([px, py, r], i) => {
+      ctx.fillStyle = i % 2 === 0 ? cols[1] : cols[2];
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else {
+    // 'stripes' classic volleyball
+    ctx.fillStyle = cols[2];
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? cols[0] : cols[1];
+      ctx.fillRect((i * W) / 6, 0, W / 6 - 3, H);
+    }
+    ctx.fillStyle = 'rgba(15,23,42,0.22)';
+    ctx.fillRect(0, H * 0.48, W, 4);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function disposeGroupContents(group) {
+  const geos = new Set();
+  const mats = new Set();
+  group.traverse((obj) => {
+    if (obj.geometry) geos.add(obj.geometry);
+    if (obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach((m) => mats.add(m));
+      else mats.add(obj.material);
+    }
+  });
+  while (group.children.length > 0) {
+    group.remove(group.children[0]);
+  }
+  geos.forEach((g) => g.dispose());
+  mats.forEach((m) => m.dispose());
+}
 
 export function createSceneRenderer(canvas, popupContainer) {
   const THREE = window.THREE;
@@ -34,8 +177,10 @@ export function createSceneRenderer(canvas, popupContainer) {
   cam.position.copy(baseCamPos);
   cam.lookAt(0, 2.35, 0);
 
-  // Lighting
-  scene.add(new THREE.HemisphereLight(0xfff4d6, 0x3b6e8c, 0.74));
+  // Lights
+  const hemiLight = new THREE.HemisphereLight(0xfff4d6, 0x3b6e8c, 0.74);
+  scene.add(hemiLight);
+
   const sunLight = new THREE.DirectionalLight(0xffe6b8, 1.32);
   sunLight.position.set(7, 15, 10);
   sunLight.castShadow = true;
@@ -53,14 +198,12 @@ export function createSceneRenderer(canvas, popupContainer) {
   rimLight.position.set(-8, 6, -8);
   scene.add(rimLight);
 
-  // Beach Sand Court & Ocean
-  const sandMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(COURT_HALF_W * 2 + 32, 1.2, 46),
-    new THREE.MeshStandardMaterial({ color: 0xf6d37c, roughness: 0.88, metalness: 0.02 })
-  );
-  sandMesh.position.set(0, -0.6, 14);
-  sandMesh.receiveShadow = true;
-  scene.add(sandMesh);
+  // Court Floor & Lines
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0xf6d37c, roughness: 0.88, metalness: 0.02 });
+  const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(COURT_HALF_W * 2 + 32, 1.2, 46), floorMat);
+  floorMesh.position.set(0, -0.6, 14);
+  floorMesh.receiveShadow = true;
+  scene.add(floorMesh);
 
   const lineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
   const frontLine = new THREE.Mesh(new THREE.BoxGeometry(COURT_HALF_W * 2, 0.03, 0.14), lineMat);
@@ -79,38 +222,7 @@ export function createSceneRenderer(canvas, popupContainer) {
     scene.add(sideLine);
   });
 
-  const oceanMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(220, 80),
-    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35, metalness: 0.14 })
-  );
-  oceanMesh.rotation.x = -Math.PI / 2;
-  oceanMesh.position.set(0, -0.45, -31);
-  scene.add(oceanMesh);
-
-  const sunMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(2.3, 24, 24),
-    new THREE.MeshBasicMaterial({ color: 0xfef08a })
-  );
-  sunMesh.position.set(16, 12, -33);
-  scene.add(sunMesh);
-
-  // Sky clouds (purely decorative background)
-  const clouds = [];
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
-  [[-10, 9.2, -16, 1.0], [2, 10.2, -18, 0.8], [11, 8.6, -15, 1.15]].forEach(([cx, cy, cz, sc]) => {
-    const cg = new THREE.Group();
-    [[-0.8, 0, 0.7], [0, 0.25, 0.95], [0.85, 0.05, 0.65]].forEach(([ox, oy, r]) => {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
-      puff.position.set(ox, oy, 0);
-      cg.add(puff);
-    });
-    cg.position.set(cx, cy, cz);
-    cg.scale.setScalar(sc);
-    scene.add(cg);
-    clouds.push({ group: cg, speed: 0.35 + sc * 0.15 });
-  });
-
-  // 3D Net matching NET_HEIGHT & NET_HALF_W
+  // Net
   const netGroup = new THREE.Group();
   const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 });
   [-2.3, 2.3].forEach((z) => {
@@ -120,10 +232,8 @@ export function createSceneRenderer(canvas, popupContainer) {
     netGroup.add(post);
   });
 
-  const topTape = new THREE.Mesh(
-    new THREE.CylinderGeometry(NET_HALF_W, NET_HALF_W, 4.7, 14),
-    new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
-  );
+  const tapeMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+  const topTape = new THREE.Mesh(new THREE.CylinderGeometry(NET_HALF_W, NET_HALF_W, 4.7, 14), tapeMat);
   topTape.rotation.x = Math.PI / 2;
   topTape.position.set(0, NET_HEIGHT - NET_HALF_W, 0);
   topTape.castShadow = true;
@@ -137,45 +247,33 @@ export function createSceneRenderer(canvas, popupContainer) {
   netGroup.add(netMesh);
   scene.add(netGroup);
 
-  // 3D Ball Mesh
-  function createBallMesh() {
-    const g = new THREE.Group();
-    const topMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.28, metalness: 0.1 });
-    const topHalf = new THREE.Mesh(
-      new THREE.SphereGeometry(BALL_R, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-      topMat
-    );
-    topHalf.castShadow = true;
-    g.add(topHalf);
+  // Decorative Arena Backdrop Group + Ambient Particles (no physics colliders)
+  const backdropGroup = new THREE.Group();
+  scene.add(backdropGroup);
+  const ambientGroup = new THREE.Group();
+  scene.add(ambientGroup);
+  let ambientSeeds = [];
+  let bgEffectsEnabled = true;
+  let graphicsQuality = 'high';
 
-    const botHalf = new THREE.Mesh(
-      new THREE.SphereGeometry(BALL_R, 28, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.1 })
-    );
-    botHalf.castShadow = true;
-    g.add(botHalf);
+  // Ball Mesh
+  const ballGroup = new THREE.Group();
+  const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.08 });
+  const ballSphere = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 22), ballMat);
+  ballSphere.castShadow = true;
+  ballGroup.add(ballSphere);
 
-    const band = new THREE.Mesh(
-      new THREE.TorusGeometry(BALL_R * 0.99, 0.042, 10, 32),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
-    );
-    band.rotation.x = Math.PI / 2;
-    g.add(band);
+  const ballAura = new THREE.Mesh(
+    new THREE.SphereGeometry(BALL_R * 1.34, 18, 18),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0, depthWrite: false })
+  );
+  ballGroup.add(ballAura);
+  scene.add(ballGroup);
 
-    const aura = new THREE.Mesh(
-      new THREE.SphereGeometry(BALL_R * 1.32, 18, 18),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0, depthWrite: false })
-    );
-    g.add(aura);
-    g.userData.aura = aura;
-    g.userData.topMat = topMat;
-    return g;
-  }
+  let currentBallTex = null;
+  let ballTrailHex = 0xf97316;
 
-  const ballMesh = createBallMesh();
-  scene.add(ballMesh);
-
-  // Contact shadow discs directly on ground for crisp 3D spatial depth reading
+  // Contact shadows directly on floor
   function createContactShadow(radius) {
     const mat = new THREE.MeshBasicMaterial({
       color: 0x1f1609,
@@ -194,87 +292,18 @@ export function createSceneRenderer(canvas, popupContainer) {
   const p2Shadow = createContactShadow(PLAYER_R * 0.95);
   const ballShadow = createContactShadow(BALL_R * 1.05);
 
-  // Expressive Chibi Placeholder Rig (purely visual; physics hitbox stays invariant)
-  function createChibiPlaceholder(palette, side) {
-    const root = new THREE.Group();
-    const model = new THREE.Group();
-    root.add(model);
-
-    const bodyMat = new THREE.MeshStandardMaterial({ color: palette.body, roughness: 0.42, metalness: 0.05 });
-    const accentMat = new THREE.MeshStandardMaterial({ color: palette.accent, roughness: 0.5 });
-    const cheekMat = new THREE.MeshStandardMaterial({ color: palette.cheek, roughness: 0.5 });
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
-
-    const body = new THREE.Mesh(new THREE.SphereGeometry(PLAYER_R, 28, 24), bodyMat);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    model.add(body);
-
-    [-0.26, 0.26].forEach((fx) => {
-      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), accentMat);
-      foot.scale.set(1.2, 0.7, 1.3);
-      foot.position.set(fx, -PLAYER_R + 0.08, 0.12);
-      foot.castShadow = true;
-      model.add(foot);
-    });
-
-    if (palette.ear === 'pointy') {
-      [-1, 1].forEach((dir) => {
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 14), bodyMat);
-        ear.position.set(dir * 0.42, PLAYER_R + 0.1, 0);
-        ear.rotation.z = -dir * 0.42;
-        ear.castShadow = true;
-        model.add(ear);
-      });
-    } else {
-      const horn = new THREE.Mesh(
-        new THREE.ConeGeometry(0.18, 0.52, 14),
-        new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.3 })
-      );
-      horn.position.set(0, PLAYER_R + 0.14, 0.1);
-      model.add(horn);
-    }
-
-    const face = new THREE.Group();
-    face.position.set(side === -1 ? 0.18 : -0.18, 0.08, PLAYER_R * 0.82);
-    model.add(face);
-
-    [-0.21, 0.21].forEach((ex) => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 12), eyeMat);
-      eye.position.set(ex, 0.08, 0);
-      face.add(eye);
-    });
-
-    [-0.35, 0.35].forEach((cx) => {
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 12), cheekMat);
-      cheek.scale.set(1.2, 0.8, 0.5);
-      cheek.position.set(cx, -0.1, -0.04);
-      face.add(cheek);
-    });
-
-    const aura = new THREE.Mesh(
-      new THREE.TorusGeometry(PLAYER_R * 1.18, 0.065, 10, 28),
-      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0, depthWrite: false })
-    );
-    aura.rotation.x = Math.PI / 2;
-    model.add(aura);
-
-    root.userData.model = model;
-    root.userData.aura = aura;
-    return root;
-  }
-
-  const p1Mesh = createChibiPlaceholder({ body: 0xfacc15, accent: 0xca8a04, cheek: 0xef4444, ear: 'pointy' }, -1);
-  const p2Mesh = createChibiPlaceholder({ body: 0xfb923c, accent: 0xc2410c, cheek: 0xfde047, ear: 'horn' }, 1);
-  scene.add(p1Mesh);
-  scene.add(p2Mesh);
+  let p1Mesh = null;
+  let p2Mesh = null;
+  let currentLeftCharId = '';
+  let currentRightCharId = '';
+  let currentArenaId = '';
+  let currentBallId = '';
 
   const vfx = createVfxManager(scene, popupContainer);
 
-  // Purely visual animation state per player (does NOT alter physics coordinates)
-  const vis = {
-    left:  { scaleX: 1, scaleY: 1, rotZ: 0, auraTimer: 0 },
-    right: { scaleX: 1, scaleY: 1, rotZ: 0, auraTimer: 0 }
+  const animTimers = {
+    left: { hitFlash: 0, comboFlash: 0, landTimer: 0 },
+    right: { hitFlash: 0, comboFlash: 0, landTimer: 0 }
   };
 
   let shakeIntensity = 0;
@@ -285,69 +314,229 @@ export function createSceneRenderer(canvas, popupContainer) {
     shakeIntensity = Math.min(0.5, shakeIntensity + amount);
   }
 
+  function setCharacters(leftCharDef, rightCharDef) {
+    if (leftCharDef.id !== currentLeftCharId) {
+      if (p1Mesh) {
+        scene.remove(p1Mesh);
+        disposeChibiRig(p1Mesh);
+      }
+      p1Mesh = createChibiRig(leftCharDef, -1);
+      scene.add(p1Mesh);
+      currentLeftCharId = leftCharDef.id;
+    }
+    if (rightCharDef.id !== currentRightCharId) {
+      if (p2Mesh) {
+        scene.remove(p2Mesh);
+        disposeChibiRig(p2Mesh);
+      }
+      p2Mesh = createChibiRig(rightCharDef, 1);
+      scene.add(p2Mesh);
+      currentRightCharId = rightCharDef.id;
+    }
+  }
+
+  function buildBackdrop(arenaDef) {
+    disposeGroupContents(backdropGroup);
+    disposeGroupContents(ambientGroup);
+    ambientSeeds = [];
+
+    const type = arenaDef.backdropType;
+    if (type === 'beach') {
+      const ocean = new THREE.Mesh(
+        new THREE.PlaneGeometry(220, 80),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35, metalness: 0.14 })
+      );
+      ocean.rotation.x = -Math.PI / 2;
+      ocean.position.set(0, -0.45, -31);
+      backdropGroup.add(ocean);
+
+      const sun = new THREE.Mesh(new THREE.SphereGeometry(2.3, 20, 20), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      sun.position.set(16, 12, -33);
+      backdropGroup.add(sun);
+    } else if (type === 'park' || type === 'forest' || type === 'dino') {
+      const treeCol = type === 'forest' ? 0x14532d : (type === 'dino' ? 0x4d7c0f : 0x16a34a);
+      const trunkCol = type === 'dino' ? 0x78350f : 0x5c3416;
+      const tMat = new THREE.MeshStandardMaterial({ color: trunkCol, roughness: 0.9 });
+      const cMat = new THREE.MeshStandardMaterial({ color: treeCol, roughness: 0.7 });
+      [-12, -7, -2.5, 3, 8, 13].forEach((tx, idx) => {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.36, 3.2 + (idx % 2), 8), tMat);
+        trunk.position.set(tx, 1.4, -12 - (idx % 3) * 3);
+        const top = new THREE.Mesh(new THREE.SphereGeometry(1.5 + (idx % 2) * 0.4, 12, 10), cMat);
+        top.position.set(tx, 3.4 + (idx % 2), -12 - (idx % 3) * 3);
+        backdropGroup.add(trunk, top);
+      });
+      if (type === 'dino') {
+        const volc = new THREE.Mesh(
+          new THREE.ConeGeometry(5.5, 9.5, 8),
+          new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.95 })
+        );
+        volc.position.set(-4, 4.2, -24);
+        backdropGroup.add(volc);
+      }
+    } else if (type === 'indoor') {
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(60, 22, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+      );
+      wall.position.set(0, 9, -15);
+      backdropGroup.add(wall);
+    } else if (type === 'snow') {
+      const mMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.6 });
+      [-11, -3, 5, 13].forEach((mx, idx) => {
+        const peak = new THREE.Mesh(new THREE.ConeGeometry(4.2, 8 + (idx % 2) * 2.5, 6), mMat);
+        peak.position.set(mx, 3.8, -18 - (idx % 2) * 4);
+        backdropGroup.add(peak);
+      });
+    } else if (type === 'space') {
+      const planet = new THREE.Mesh(
+        new THREE.SphereGeometry(3.4, 24, 20),
+        new THREE.MeshStandardMaterial({ color: 0x6366f1, roughness: 0.5 })
+      );
+      planet.position.set(-10, 9.5, -26);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(4.9, 0.35, 8, 36),
+        new THREE.MeshBasicMaterial({ color: 0xa5b4fc })
+      );
+      ring.position.copy(planet.position);
+      ring.rotation.set(1.15, 0.25, 0);
+      backdropGroup.add(planet, ring);
+    } else if (type === 'clouds') {
+      const cMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+      [-12, -5, 4, 11].forEach((cx, idx) => {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(2.2, 12, 10), cMat);
+        puff.scale.set(1.6, 0.7, 1.0);
+        puff.position.set(cx, 1.5 + (idx % 2) * 3, -15);
+        backdropGroup.add(puff);
+      });
+    }
+
+    // Ambient floating background particles
+    const ap = arenaDef.ambientParticle;
+    if (ap && ap.count > 0) {
+      const geo = new THREE.SphereGeometry(0.11, 6, 6);
+      const mat = new THREE.MeshBasicMaterial({ color: ap.color, transparent: true, opacity: 0.72 });
+      for (let i = 0; i < ap.count; i++) {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set((Math.random() - 0.5) * 22, 1 + Math.random() * 9, -6 - Math.random() * 10);
+        ambientGroup.add(m);
+        ambientSeeds.push({ mesh: m, speed: ap.speed * (0.6 + Math.random() * 0.8), phase: Math.random() * 6.28, type: ap.type });
+      }
+    }
+    ambientGroup.visible = bgEffectsEnabled;
+  }
+
+  function setArena(arenaDef) {
+    if (arenaDef.id === currentArenaId) return;
+    currentArenaId = arenaDef.id;
+    scene.background.setHex(arenaDef.skyBg);
+    scene.fog.color.setHex(arenaDef.fogColor);
+    scene.fog.density = arenaDef.fogDensity;
+    hemiLight.color.setHex(arenaDef.hemiSky);
+    hemiLight.groundColor.setHex(arenaDef.hemiGround);
+    sunLight.color.setHex(arenaDef.sunColor);
+    sunLight.intensity = arenaDef.sunIntensity;
+    floorMat.color.setHex(arenaDef.floorColor);
+    lineMat.color.setHex(arenaDef.lineColor);
+    postMat.color.setHex(arenaDef.netPostColor);
+    tapeMat.color.setHex(arenaDef.netTapeColor);
+    buildBackdrop(arenaDef);
+  }
+
+  function setBallSkin(ballDef) {
+    if (ballDef.id === currentBallId) return;
+    currentBallId = ballDef.id;
+    if (currentBallTex) {
+      currentBallTex.dispose();
+      currentBallTex = null;
+    }
+    currentBallTex = buildBallTexture(ballDef);
+    ballMat.map = currentBallTex;
+    ballMat.emissive.setHex(ballDef.emissiveHex);
+    ballMat.emissiveIntensity = ballDef.emissiveIntensity;
+    ballMat.needsUpdate = true;
+    ballTrailHex = ballDef.trailColor;
+  }
+
+  function applyMatchLoadout(matchState) {
+    setCharacters(getCharacterById(matchState.leftCharId), getCharacterById(matchState.rightCharId));
+    setArena(getArenaById(matchState.arenaId));
+    setBallSkin(getBallById(matchState.ballId));
+  }
+
+  function setGraphicsQuality(quality) {
+    graphicsQuality = quality === 'low' ? 'low' : 'high';
+    renderer.shadowMap.enabled = graphicsQuality === 'high';
+    sunLight.castShadow = graphicsQuality === 'high';
+    vfx.setQuality(graphicsQuality);
+    resize();
+  }
+
+  function setBgEffectsEnabled(enabled) {
+    bgEffectsEnabled = Boolean(enabled);
+    ambientGroup.visible = bgEffectsEnabled;
+  }
+
   function handleEvents(events) {
     for (const ev of events) {
       if (ev.type === 'jump') {
-        const v = vis[ev.playerId];
-        v.scaleX = 0.78;
-        v.scaleY = 1.32;
         vfx.spawnRing(ev.x, 0.05, 0, 0xffffff, 2.0);
         vfx.spawnParticles(ev.x, 0.14, 0, 0xfef3c7, 8, 2.8, 1.8, 0.35);
       } else if (ev.type === 'land') {
-        const v = vis[ev.playerId];
-        if (ev.impactVy > 3.0) {
-          v.scaleX = 1.30;
-          v.scaleY = 0.74;
+        if (ev.impactVy > 2.8) {
+          animTimers[ev.playerId].landTimer = 0.16;
           vfx.spawnRing(ev.x, 0.05, 0, 0xfde68a, 2.2);
-          vfx.spawnParticles(ev.x, 0.12, 0, 0xf6d37c, 9, 3.0, 1.4, 0.36);
+          vfx.spawnParticles(ev.x, 0.12, 0, 0xf6d37c, 8, 3.0, 1.4, 0.36);
         }
       } else if (ev.type === 'dive') {
-        const v = vis[ev.playerId];
-        v.scaleX = 1.26;
-        v.scaleY = 0.78;
         vfx.spawnParticles(ev.x, 0.18, 0, 0xfde68a, 10, 3.4, 1.5, 0.34);
-      } else if (ev.type === 'ball_hit') {
-        const v = vis[ev.playerId];
-        v.scaleX = 1.22;
-        v.scaleY = 0.82;
+      } else if (ev.type === 'combo_activate') {
+        animTimers[ev.playerId].comboFlash = 0.35;
+        vfx.spawnRing(ev.x, ev.y, 0.1, ev.combo.colorPrimary, 2.8, 0);
+        vfx.spawnPopup(cam, ev.x, ev.y + 1.0, `⚡ ${ev.combo.name}!`, 'combo');
+      } else if (ev.type === 'combo_hit') {
+        animTimers[ev.playerId].comboFlash = 0.42;
+        addShake(0.38);
+        vfx.spawnComboBurst(ev.x, ev.y, ev.colorPrimary, ev.colorSecondary, ev.archetype);
+        vfx.spawnPopup(cam, ev.x, ev.y + 0.9, `🔥 ${ev.comboName}`, 'combo');
+      } else if (ev.type === 'ball_hit' && ev.strikeDir !== 'combo') {
+        animTimers[ev.playerId].hitFlash = 0.16;
         if (ev.isStrike) {
-          v.auraTimer = 0.32;
-          addShake(0.30);
-          vfx.spawnParticles(ev.x, ev.y, 0, 0xfde047, 18, 7.2, 3.2, 0.50);
-          vfx.spawnParticles(ev.x, ev.y, 0, 0xf97316, 12, 5.8, 2.2, 0.42);
-          vfx.spawnRing(ev.x, ev.y, 0.2, 0xfde047, 3.2, 0);
-          vfx.spawnPopup(cam, ev.x, ev.y + 0.85, '⚡ ĐẬP BÓNG!', 'combo');
+          addShake(0.28);
+          vfx.spawnParticles(ev.x, ev.y, 0, 0xfde047, 16, 6.8, 3.0, 0.48);
+          vfx.spawnRing(ev.x, ev.y, 0.2, 0xfde047, 3.0, 0);
+          vfx.spawnPopup(cam, ev.x, ev.y + 0.8, '⚡ ĐẬP BÓNG!', 'combo');
         } else {
-          addShake(0.07);
-          vfx.spawnParticles(ev.x, ev.y, 0, 0xffffff, 9, 4.0, 2.0, 0.34);
-          vfx.spawnRing(ev.x, ev.y, 0.15, 0x7dd3fc, 2.0, 0);
+          addShake(0.06);
+          vfx.spawnParticles(ev.x, ev.y, 0, 0xffffff, 8, 3.8, 1.9, 0.32);
+          vfx.spawnRing(ev.x, ev.y, 0.15, 0x7dd3fc, 1.9, 0);
         }
       } else if (ev.type === 'net_hit') {
         vfx.spawnParticles(ev.x, ev.y, 0, 0xffffff, 6, 2.4, 1.2, 0.28);
       } else if (ev.type === 'ground_bounce') {
-        vfx.spawnParticles(ev.x, 0.12, 0, 0xf6d37c, 10, 3.2, 1.6, 0.35);
+        vfx.spawnParticles(ev.x, 0.12, 0, 0xf6d37c, 9, 3.2, 1.6, 0.35);
       } else if (ev.type === 'ground_score') {
         addShake(0.28);
-        vfx.spawnParticles(ev.x, 0.18, 0, 0xf6d37c, 22, 6.0, 3.0, 0.52);
-        vfx.spawnRing(ev.x, 0.07, 0, 0xef4444, 3.2);
+        vfx.spawnParticles(ev.x, 0.18, 0, 0xf6d37c, 20, 5.8, 2.8, 0.50);
+        vfx.spawnRing(ev.x, 0.07, 0, 0xef4444, 3.1);
         vfx.spawnPopup(cam, ev.x, 2.1, '+1 ĐIỂM!', 'combo');
       }
     }
   }
 
-  function updateVisualPlayer(mesh, p, v, dt) {
-    if (v.auraTimer > 0) v.auraTimer = Math.max(0, v.auraTimer - dt);
-    const targetRot = p.diveTimer > 0
-      ? -p.diveDir * 0.45
-      : -(p.vx / 8.4) * 0.12;
-    v.rotZ += (targetRot - v.rotZ) * Math.min(1, dt * 14);
-    v.scaleX += (1 - v.scaleX) * Math.min(1, dt * 13);
-    v.scaleY += (1 - v.scaleY) * Math.min(1, dt * 13);
-
-    mesh.position.set(p.x, p.y, 0);
-    mesh.userData.model.scale.set(v.scaleX, v.scaleY, v.scaleX);
-    mesh.userData.model.rotation.z = v.rotZ;
-    mesh.userData.aura.material.opacity = v.auraTimer > 0 ? 0.85 : 0;
+  function resolveAnimState(side, p, matchState) {
+    const t = animTimers[side];
+    if (matchState.phase === 'match_over') {
+      return matchState.winner === side ? 'win' : 'lose';
+    }
+    if (matchState.phase === 'point_scored' && matchState.lastPointWinner) {
+      return matchState.lastPointWinner === side ? 'win' : 'lose';
+    }
+    if (t.comboFlash > 0 || matchState.comboCharged[side] > 0) return 'combo';
+    if (t.hitFlash > 0) return 'hit';
+    if (!p.onGround) return p.vy > 0.4 ? 'jump' : 'fall_land';
+    if (t.landTimer > 0) return 'fall_land';
+    if (Math.abs(p.vx) > 0.6) return 'move';
+    return 'idle';
   }
 
   function updateShadow(shadowMesh, x, y, baseRadius) {
@@ -359,40 +548,88 @@ export function createSceneRenderer(canvas, popupContainer) {
   }
 
   function sync(matchState, rawDt) {
+    applyMatchLoadout(matchState);
+
     const phys = matchState.phys;
     const dt = matchState.paused ? 0 : rawDt;
 
     if (dt > 0) {
-      // Gentle cloud drift
-      for (const c of clouds) {
-        c.group.position.x += c.speed * dt;
-        if (c.group.position.x > 18) c.group.position.x = -18;
+      for (const side of ['left', 'right']) {
+        const t = animTimers[side];
+        if (t.hitFlash > 0) t.hitFlash = Math.max(0, t.hitFlash - dt);
+        if (t.comboFlash > 0) t.comboFlash = Math.max(0, t.comboFlash - dt);
+        if (t.landTimer > 0) t.landTimer = Math.max(0, t.landTimer - dt);
+      }
+
+      if (bgEffectsEnabled) {
+        for (const seed of ambientSeeds) {
+          seed.phase += dt * 1.5;
+          if (seed.type === 'snow' || seed.type === 'leaf' || seed.type === 'feather') {
+            seed.mesh.position.y -= seed.speed * dt;
+            seed.mesh.position.x += Math.sin(seed.phase) * 0.6 * dt;
+            if (seed.mesh.position.y < 0.2) seed.mesh.position.y = 10;
+          } else {
+            seed.mesh.position.y += Math.sin(seed.phase) * 0.4 * dt;
+            seed.mesh.position.x += Math.cos(seed.phase * 0.7) * 0.35 * dt;
+          }
+        }
       }
 
       vfx.update(dt);
     }
 
-    updateVisualPlayer(p1Mesh, phys.p1, vis.left, dt);
-    updateVisualPlayer(p2Mesh, phys.p2, vis.right, dt);
+    if (p1Mesh) {
+      p1Mesh.position.set(phys.p1.x, phys.p1.y, 0);
+      updateChibiRig(p1Mesh, {
+        animState: resolveAnimState('left', phys.p1, matchState),
+        vx: phys.p1.vx,
+        vy: phys.p1.vy,
+        onGround: phys.p1.onGround,
+        diving: phys.p1.diveTimer > 0,
+        diveDir: phys.p1.diveDir,
+        comboCharged: matchState.comboCharged.left > 0,
+        comboFlash: animTimers.left.comboFlash,
+        hitFlash: animTimers.left.hitFlash,
+        side: -1
+      }, dt);
+    }
+
+    if (p2Mesh) {
+      p2Mesh.position.set(phys.p2.x, phys.p2.y, 0);
+      updateChibiRig(p2Mesh, {
+        animState: resolveAnimState('right', phys.p2, matchState),
+        vx: phys.p2.vx,
+        vy: phys.p2.vy,
+        onGround: phys.p2.onGround,
+        diving: phys.p2.diveTimer > 0,
+        diveDir: phys.p2.diveDir,
+        comboCharged: matchState.comboCharged.right > 0,
+        comboFlash: animTimers.right.comboFlash,
+        hitFlash: animTimers.right.hitFlash,
+        side: 1
+      }, dt);
+    }
 
     updateShadow(p1Shadow, phys.p1.x, phys.p1.y, PLAYER_R);
     updateShadow(p2Shadow, phys.p2.x, phys.p2.y, PLAYER_R);
     updateShadow(ballShadow, phys.ball.x, phys.ball.y, BALL_R);
 
-    ballMesh.position.set(phys.ball.x, phys.ball.y, 0);
-    ballMesh.rotation.z = phys.ball.rot;
-    ballMesh.userData.aura.material.opacity = phys.ball.isStrike ? 0.38 : 0;
-    ballMesh.userData.topMat.emissive.setHex(phys.ball.isStrike ? 0xd97706 : 0x000000);
+    ballGroup.position.set(phys.ball.x, phys.ball.y, 0);
+    ballSphere.rotation.z = phys.ball.rot;
+    ballSphere.rotation.y += dt * 0.6;
+    const comboTrailActive = Boolean(phys.ball.comboFx);
+    ballAura.material.opacity = comboTrailActive ? 0.38 : (phys.ball.isStrike ? 0.28 : 0);
+    ballAura.material.color.setHex(comboTrailActive ? phys.ball.comboFx.colorPrimary : 0xfacc15);
 
-    if (dt > 0 && phys.ball.isStrike && matchState.phase === 'playing') {
+    if (dt > 0 && (phys.ball.isStrike || comboTrailActive) && matchState.phase === 'playing') {
       trailTimer += dt;
-      if (trailTimer >= 0.024) {
+      if (trailTimer >= 0.025) {
         trailTimer = 0;
-        vfx.spawnTrail(phys.ball.x, phys.ball.y, 0, 0xf97316);
+        const tCol = comboTrailActive ? phys.ball.comboFx.colorPrimary : ballTrailHex;
+        vfx.spawnTrail(phys.ball.x, phys.ball.y, 0, tCol);
       }
     }
 
-    // Smooth camera tracking + decay shake (frozen while paused)
     if (dt > 0) {
       const targetCamX = phys.ball.x * 0.14;
       const targetCamY = baseCamPos.y + Math.max(0, (phys.ball.y - 4.2) * 0.12);
@@ -414,7 +651,8 @@ export function createSceneRenderer(canvas, popupContainer) {
   function resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const maxDpr = graphicsQuality === 'low' ? 1 : 2;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     renderer.setSize(w, h, false);
     const asp = w / Math.max(1, h);
     cam.aspect = asp;
@@ -437,15 +675,28 @@ export function createSceneRenderer(canvas, popupContainer) {
   function clearVfx() {
     vfx.clear();
     shakeIntensity = 0;
+    animTimers.left = { hitFlash: 0, comboFlash: 0, landTimer: 0 };
+    animTimers.right = { hitFlash: 0, comboFlash: 0, landTimer: 0 };
   }
 
   function dispose() {
+    clearVfx();
     vfx.dispose();
+    if (p1Mesh) disposeChibiRig(p1Mesh);
+    if (p2Mesh) disposeChibiRig(p2Mesh);
+    disposeGroupContents(backdropGroup);
+    disposeGroupContents(ambientGroup);
+    if (currentBallTex) currentBallTex.dispose();
     renderer.dispose();
   }
 
   return {
     resize,
+    setCharacters,
+    setArena,
+    setBallSkin,
+    setGraphicsQuality,
+    setBgEffectsEnabled,
     handleEvents,
     sync,
     render,

@@ -4,6 +4,28 @@ Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát tr
 
 ---
 
+## [Phases 2–7] — 2026-12-04 — Phát hành hoàn chỉnh Arcade Volleyball 3D
+### Thay đổi
+- **Phase 2 (Input, AI 3 mức & AFK 10s):**
+  - `js/engine/ai.js`: AI 3 độ khó công bằng (**Dễ / Vừa / Khó**) dùng chu kỳ phản xạ, sai số dự đoán và không gian lận trạng thái tương lai.
+  - `js/engine/input.js`: Bổ sung phím Combo (`Q/E/ShiftLeft` cho P1, `ShiftRight/Numpad0` cho P2), theo dõi `pointermove` để tự nhả nút khi trượt ngón tay ra ngoài, tùy chỉnh bố cục nút cảm ứng (thuận tay trái/phải, kích thước, độ đậm), auto-pause an toàn khi đổi tab (`visibilitychange`).
+  - `js/engine/match.js`: Hệ thống đếm **AFK 10 giây** (cảnh báo từ giây thứ 7, xử thua giây thứ 10, reset khi có thao tác hợp lệ, theo dõi riêng từng người chơi ở 2P, miễn trừ trong Pause / Menu / Practice Mode).
+- **Phase 3 (20 Nhân vật Chibi 3D & 8 Trạng thái Animation):**
+  - `js/content/characters.js`: 20 nhân vật chibi nguyên bản lấy cảm hứng, chia 3 nhóm (*Thú Nguyên Tố*, *Mèo Máy & Bạn*, *Khủng Long*) đảm bảo bản quyền công khai.
+  - `js/render/chibiRig.js`: Rig 3D có đầu, mắt, má hồng, tay, chân, đuôi, phụ kiện riêng từng nhân vật và **8 trạng thái animation** (`idle`, `move`, `jump`, `fall_land`, `hit`, `lose`, `win`, `combo`) tách biệt hoàn toàn với hitbox bất biến (`PLAYER_R = 0.72`).
+- **Phase 4 (Combo 0–10 & 20 Tuyệt chiêu):**
+  - `js/engine/combo.js` + `js/engine/physics.js`: Tích +1 năng lượng cho mỗi chạm bóng hợp lệ (chống cộng lặp), mở khóa ở `10/10`, reset về `0` sau khi kích hoạt, riêng biệt 2 người chơi; 20 hiệu ứng & quỹ đạo combo cân bằng thuộc 5 archetype (`power_drive`, `meteor_drop`, `wave_curve`, `high_feint`, `quick_cut`).
+- **Phase 5 (8 Sân đấu & 8 Loại bóng):**
+  - `js/content/arenas.js`: 8 sân đấu 3D (*Bãi Biển Nắng, Công Viên, Nhà Thi Đấu, Khu Rừng Mơ, Đảo Trên Mây, Băng Tuyết, Trạm Vũ Trụ, Thung Lũng Khủng Long*) có tương phản bóng rõ ràng và hiệu ứng môi trường nhẹ tắt/bật được.
+  - `js/content/balls.js` + `js/render/renderer.js`: 8 texture bóng vẽ procedural (chỉ đổi hình ảnh/vệt bóng, giữ nguyên 100% vật lý & hitbox).
+- **Phase 6 & 7 (UI/UX, Âm thanh BGM/SFX, Lưu cài đặt & Nghiệm thu):**
+  - `js/engine/audio.js`: Nhạc nền BGM (menu + theo sân) và hiệu ứng SFX tách kênh bật/tắt & thanh âm lượng riêng, tuân thủ gesture unlock của trình duyệt.
+  - `js/engine/storage.js`: Lưu và phục hồi cài đặt an toàn vào `localStorage` (`arcade_volleyball_v1_settings`) không cookie/ID cá nhân.
+  - `index.html`, `css/style.css`, `js/render/ui.js`, `js/main.js`: Menu chọn trận trực quan, thanh năng lượng kép, nút Combo ẩn/khóa trước khi đủ 10 điểm, gợi ý xoay ngang có thể tắt, chế độ Đồ họa Cao/Thấp và hiệu ứng nền.
+  - `tests/full.test.mjs`: Bộ test tự động cho 20 nhân vật/8 sân/8 bóng, Combo 0–10, AI 3 cấp, AFK 10s và Storage.
+
+---
+
 ## [Phase 1] — 2026-12-04 — Gameplay Foundation (Arcade Volleyball 3D)
 ### Thay đổi
 - Thay thế prototype đơn khối cũ bằng kiến trúc module ES6 sạch trong `games/volleyball/`:

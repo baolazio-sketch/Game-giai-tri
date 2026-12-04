@@ -1,6 +1,7 @@
 const GAME_KEYS = new Set([
-  'KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'KeyF', 'KeyZ',
-  'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'NumpadEnter', 'Slash'
+  'KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyQ', 'KeyE', 'ShiftLeft', 'Space', 'KeyF', 'KeyZ',
+  'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'NumpadEnter', 'Slash',
+  'ShiftRight', 'Numpad0', 'Backslash'
 ]);
 
 const NEUTRAL = Object.freeze({
@@ -8,7 +9,8 @@ const NEUTRAL = Object.freeze({
   right: false,
   up: false,
   down: false,
-  action: false
+  action: false,
+  combo: false
 });
 
 export function createInputManager({ touchRoot } = {}) {
@@ -44,14 +46,27 @@ export function createInputManager({ touchRoot } = {}) {
 
   function onPointerDown(e) {
     const btn = e.target.closest('[data-action]');
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
     e.preventDefault();
     if (locked) return;
-    if (btn.setPointerCapture) {
-      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
-    }
     activeTouches.set(e.pointerId, btn.dataset.action);
     syncTouchVisuals();
+  }
+
+  function onPointerMove(e) {
+    if (!activeTouches.has(e.pointerId)) return;
+    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    const btn = hit ? hit.closest('[data-action]') : null;
+    if (!btn || btn.disabled) {
+      activeTouches.delete(e.pointerId);
+      syncTouchVisuals();
+    } else {
+      const nextAct = btn.dataset.action;
+      if (activeTouches.get(e.pointerId) !== nextAct) {
+        activeTouches.set(e.pointerId, nextAct);
+        syncTouchVisuals();
+      }
+    }
   }
 
   function releasePointer(e) {
@@ -71,9 +86,12 @@ export function createInputManager({ touchRoot } = {}) {
 
   if (touchRoot) {
     touchRoot.addEventListener('pointerdown', onPointerDown);
+    touchRoot.addEventListener('pointermove', onPointerMove);
     touchRoot.addEventListener('pointerup', releasePointer);
     touchRoot.addEventListener('pointercancel', releasePointer);
     touchRoot.addEventListener('lostpointercapture', releasePointer);
+    window.addEventListener('pointerup', releasePointer);
+    window.addEventListener('pointercancel', releasePointer);
   }
 
   function hasTouch(action) {
@@ -89,6 +107,12 @@ export function createInputManager({ touchRoot } = {}) {
       if (locked) clearAll();
     },
     clearAll,
+    applyTouchLayout({ handedness = 'right', scale = 1.0, opacity = 0.85 } = {}) {
+      if (!touchRoot) return;
+      touchRoot.classList.toggle('left-handed', handedness === 'left');
+      touchRoot.style.setProperty('--touch-scale', String(scale));
+      touchRoot.style.setProperty('--touch-opacity', String(opacity));
+    },
     readInputs(mode = 'practice') {
       if (locked) {
         return { p1: { ...NEUTRAL }, p2: { ...NEUTRAL } };
@@ -100,7 +124,8 @@ export function createInputManager({ touchRoot } = {}) {
         right: keysDown.has('KeyD') || (singlePlayer && keysDown.has('ArrowRight')) || hasTouch('right'),
         up: keysDown.has('KeyW') || (singlePlayer && keysDown.has('ArrowUp')) || hasTouch('up'),
         down: keysDown.has('KeyS') || (singlePlayer && keysDown.has('ArrowDown')) || hasTouch('down'),
-        action: keysDown.has('Space') || keysDown.has('KeyF') || keysDown.has('KeyZ') || hasTouch('action')
+        action: keysDown.has('Space') || keysDown.has('KeyF') || keysDown.has('KeyZ') || hasTouch('action'),
+        combo: keysDown.has('KeyQ') || keysDown.has('KeyE') || keysDown.has('ShiftLeft') || hasTouch('combo')
       };
 
       const p2 = mode === 'pvp'
@@ -109,7 +134,8 @@ export function createInputManager({ touchRoot } = {}) {
             right: keysDown.has('ArrowRight'),
             up: keysDown.has('ArrowUp'),
             down: keysDown.has('ArrowDown'),
-            action: keysDown.has('Enter') || keysDown.has('NumpadEnter') || keysDown.has('Slash')
+            action: keysDown.has('Enter') || keysDown.has('NumpadEnter') || keysDown.has('Slash'),
+            combo: keysDown.has('ShiftRight') || keysDown.has('Numpad0') || keysDown.has('Backslash')
           }
         : { ...NEUTRAL };
 
@@ -123,9 +149,12 @@ export function createInputManager({ touchRoot } = {}) {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (touchRoot) {
         touchRoot.removeEventListener('pointerdown', onPointerDown);
+        touchRoot.removeEventListener('pointermove', onPointerMove);
         touchRoot.removeEventListener('pointerup', releasePointer);
         touchRoot.removeEventListener('pointercancel', releasePointer);
         touchRoot.removeEventListener('lostpointercapture', releasePointer);
+        window.removeEventListener('pointerup', releasePointer);
+        window.removeEventListener('pointercancel', releasePointer);
       }
     }
   };

@@ -18,6 +18,7 @@
       <button class="pill-btn" id="btn-pause" type="button" aria-label="Tạm dừng" title="Tạm dừng"><span class="btn-icon">⏸</span><span class="btn-label">Tạm dừng</span></button>
       <button class="pill-btn" id="btn-restart" type="button" aria-label="Chơi lại" title="Chơi lại"><span class="btn-icon">🔄</span><span class="btn-label">Chơi lại</span></button>
       <button class="pill-btn" id="btn-reset-ball" type="button" aria-label="Thả bóng" title="Thả bóng"><span class="btn-icon">🏐</span><span class="btn-label">Thả bóng</span></button>
+      <button class="pill-btn" id="btn-practice-combo" type="button" aria-label="Nạp 10 Combo" title="Nạp 10 Combo"><span class="btn-icon">⚡</span><span class="btn-label">+10 Combo</span></button>
     </div>
     <div class="top-group">
       <button class="pill-btn" id="btn-touch-toggle" type="button" aria-label="Nút cảm ứng" title="Nút cảm ứng"><span class="btn-icon">🎮</span><span class="btn-label">Nút cảm ứng</span></button>
@@ -26,15 +27,40 @@
   </div>
 
   <div id="hud">
+    <div id="combo-bar-left" class="combo-hud left">
+      <div class="combo-head">
+        <span id="hud-p1-name">Sấm Chớp</span>
+        <span id="hud-p1-energy">0/10</span>
+      </div>
+      <div class="combo-track"><div id="hud-p1-fill" class="combo-fill"></div></div>
+      <div id="hud-p1-ready" class="combo-ready-tag">⚡ COMBO SẴN SÀNG! (Q)</div>
+    </div>
+
     <div id="score-group">
       <div class="score-row">
         <span id="hud-score-left">0</span>
         <span class="score-sep">:</span>
         <span id="hud-score-right">0</span>
       </div>
-      <div id="hud-mode-badge">CHẾ ĐỘ LUYỆN TẬP</div>
+      <div id="hud-mode-badge">1P vs Máy • Mục tiêu 5 điểm</div>
+      <div id="afk-banner">⚠️ Không có thao tác! Thua sau 3s</div>
     </div>
+
+    <div id="combo-bar-right" class="combo-hud right">
+      <div class="combo-head">
+        <span id="hud-p2-name">Rồng Lửa</span>
+        <span id="hud-p2-energy">0/10</span>
+      </div>
+      <div class="combo-track"><div id="hud-p2-fill" class="combo-fill"></div></div>
+      <div id="hud-p2-ready" class="combo-ready-tag">⚡ COMBO SẴN SÀNG!</div>
+    </div>
+
     <div id="hud-phase-banner">GIAO BÓNG</div>
+
+    <div id="rotate-hint">
+      <span>📱 Xoay ngang màn hình để chơi rộng hơn</span>
+      <button id="btn-dismiss-rotate" type="button" aria-label="Đóng gợi ý">✕</button>
+    </div>
   </div>
 
   <div id="popups"></div>
@@ -45,6 +71,7 @@
       <button class="t-btn" data-action="right" type="button" aria-label="Phải">▶</button>
     </div>
     <div class="touch-right">
+      <button class="t-btn t-combo" data-action="combo" id="btn-touch-combo" type="button" disabled>🔥<br>COMBO</button>
       <div class="touch-right-vert">
         <button class="t-btn t-jump" data-action="up" type="button">▲ NHẢY</button>
         <button class="t-btn t-down" data-action="down" type="button">▼ XUỐNG</button>
@@ -54,20 +81,34 @@
   </div>
 
   <div id="menu-overlay" class="overlay">
-    <div class="modal">
+    <div class="modal modal-wide">
       <div class="modal-top-nav">
         <a class="pill-btn" href="../../">← Về Menu chính</a>
-      </div>
-      <div class="modal-header">
-        <h1>🏐 Arcade Volleyball 3D</h1>
-        <p>Vật lý 120Hz chuẩn xác • Quỹ đạo &amp; góc đánh theo kỹ năng</p>
+        <button class="pill-btn" id="btn-open-settings-menu" type="button">⚙️ Cài đặt</button>
       </div>
 
-      <span class="section-label">Chọn chế độ chơi</span>
-      <div class="mode-grid">
-        <button class="option-btn active" data-mode="practice" type="button">🎯 Luyện tập</button>
-        <button class="option-btn" data-mode="ai" type="button">🤖 1P vs Máy</button>
-        <button class="option-btn" data-mode="pvp" type="button">👥 2P Cùng Máy</button>
+      <div class="modal-header">
+        <h1>🏐 Arcade Volleyball 3D</h1>
+        <p>20 nhân vật Chibi • 8 sân đấu • 8 loại bóng • Combo tích 10 năng lượng</p>
+      </div>
+
+      <div class="setup-row-2">
+        <div>
+          <span class="section-label">Chế độ chơi</span>
+          <div class="mode-grid">
+            <button class="option-btn" data-mode="practice" type="button">🎯 Luyện tập</button>
+            <button class="option-btn active" data-mode="ai" type="button">🤖 1P vs Máy</button>
+            <button class="option-btn" data-mode="pvp" type="button">👥 2P Cùng Máy</button>
+          </div>
+        </div>
+        <div id="ai-diff-section">
+          <span class="section-label">Độ khó AI</span>
+          <div class="mode-grid">
+            <button class="option-btn" data-diff="easy" type="button">Dễ</button>
+            <button class="option-btn active" data-diff="normal" type="button">Vừa</button>
+            <button class="option-btn" data-diff="hard" type="button">Khó</button>
+          </div>
+        </div>
       </div>
 
       <div id="win-score-section">
@@ -79,11 +120,30 @@
         </div>
       </div>
 
-      <button class="primary-btn" id="btn-start" type="button">BẮT ĐẦU</button>
+      <div id="char-section">
+        <div class="char-header-row">
+          <span class="section-label" style="margin:0">Chọn nhân vật (20 mẫu)</span>
+          <div class="side-switch">
+            <button class="mini-tab active" data-char-side="left" type="button">P1 (Trái)</button>
+            <button class="mini-tab" data-char-side="right" type="button">P2 / Máy (Phải)</button>
+          </div>
+        </div>
+        <div class="filter-row" id="char-filter-row"></div>
+        <div class="char-grid" id="char-grid"></div>
+        <div class="combo-preview" id="char-combo-preview">⚡ Tuyệt chiêu: Sét Xuyên Mây</div>
+      </div>
+
+      <span class="section-label">Chọn Sân đấu (8 sân)</span>
+      <div class="swatch-grid" id="arena-grid"></div>
+
+      <span class="section-label">Chọn Loại bóng (8 bóng)</span>
+      <div class="swatch-grid" id="ball-grid"></div>
+
+      <button class="primary-btn" id="btn-start" type="button">BẮT ĐẦU TRẬN ĐẤU!</button>
 
       <div class="controls-legend">
-        <strong>Người 1:</strong> A / D di chuyển • W nhảy • S rơi nhanh • Space / F đập hoặc lướt cứu bóng<br>
-        <strong>Người 2 (2P):</strong> ◀ / ▶ di chuyển • ▲ nhảy • ▼ rơi nhanh • Enter đập hoặc lướt • <strong>ESC / P:</strong> Tạm dừng
+        <strong>Người 1:</strong> A / D di chuyển • W nhảy • S rơi nhanh • Space / F đánh • <strong>Q / E:</strong> Combo (đủ 10 điểm)<br>
+        <strong>Người 2 (2P):</strong> ◀ / ▶ • ▲ • ▼ • Enter • <strong>Shift phải:</strong> Combo • <strong>ESC / P:</strong> Tạm dừng
       </div>
     </div>
   </div>
@@ -92,14 +152,64 @@
     <div class="modal">
       <div class="modal-header">
         <h2>⏸ Tạm dừng</h2>
-        <p>Trận đấu đang được giữ nguyên trạng thái.</p>
+        <p>Vật lý, hoạt ảnh và bộ đếm AFK đang được tạm dừng.</p>
       </div>
       <button class="primary-btn" id="btn-resume" type="button">TIẾP TỤC</button>
       <div class="secondary-stack">
         <button class="secondary-btn" id="btn-pause-restart" type="button">🔄 Chơi lại từ đầu</button>
-        <button class="secondary-btn" id="btn-pause-mode" type="button">⚙️ Đổi chế độ</button>
+        <button class="secondary-btn" id="btn-pause-mode" type="button">⚙️ Đổi Nhân vật / Sân / Chế độ</button>
+        <button class="secondary-btn" id="btn-open-settings-pause" type="button">🎛️ Âm thanh, Điều khiển &amp; Đồ họa</button>
         <a class="secondary-btn" href="../../">← Về Menu chính</a>
       </div>
+    </div>
+  </div>
+
+  <div id="settings-overlay" class="overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>🎛️ Cài đặt</h2>
+        <p>Tùy chọn được lưu tự động trên trình duyệt (không cookie/ID cá nhân).</p>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-row">
+          <label><input type="checkbox" id="chk-bgm" checked> Nhạc nền (BGM)</label>
+          <input type="range" id="rng-bgm" min="0" max="1" step="0.05" value="0.45">
+        </div>
+        <div class="setting-row">
+          <label><input type="checkbox" id="chk-sfx" checked> Âm thanh (SFX)</label>
+          <input type="range" id="rng-sfx" min="0" max="1" step="0.05" value="0.80">
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="section-label" style="margin-top:0">Điều khiển cảm ứng (Mobile / Tablet)</span>
+        <div class="score-pills" style="grid-template-columns:1fr 1fr;margin-bottom:10px">
+          <button class="option-btn active" id="btn-hand-right" type="button">Thuận tay phải</button>
+          <button class="option-btn" id="btn-hand-left" type="button">Thuận tay trái</button>
+        </div>
+        <div class="setting-row">
+          <label for="rng-touch-scale">Kích thước nút</label>
+          <input type="range" id="rng-touch-scale" min="0.8" max="1.25" step="0.05" value="1">
+        </div>
+        <div class="setting-row">
+          <label for="rng-touch-opacity">Độ đậm nút</label>
+          <input type="range" id="rng-touch-opacity" min="0.4" max="1" step="0.05" value="0.85">
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="section-label" style="margin-top:0">Đồ họa &amp; Hiệu năng</span>
+        <div class="score-pills" style="grid-template-columns:1fr 1fr;margin-bottom:10px">
+          <button class="option-btn active" id="btn-gfx-high" type="button">Đồ họa Cao</button>
+          <button class="option-btn" id="btn-gfx-low" type="button">Tiết kiệm pin (Thấp)</button>
+        </div>
+        <div class="setting-row">
+          <label><input type="checkbox" id="chk-bg-fx" checked> Hiệu ứng nền (tuyết/lá/sao)</label>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="btn-settings-close" type="button">XONG</button>
     </div>
   </div>
 
@@ -107,11 +217,12 @@
     <div class="modal">
       <div class="modal-header">
         <h2 id="over-title">🏆 CHIẾN THẮNG!</h2>
-        <p id="over-score">Tỷ số cuối: 5 - 0</p>
+        <p id="over-reason">Đạt 5 điểm</p>
+        <p id="over-score" style="margin-top:6px;color:#fde047;font-weight:800">Tỷ số: 5 - 0</p>
       </div>
       <button class="primary-btn" id="btn-over-restart" type="button">CHƠI LẠI</button>
       <div class="secondary-stack">
-        <button class="secondary-btn" id="btn-over-mode" type="button">⚙️ Đổi chế độ</button>
+        <button class="secondary-btn" id="btn-over-mode" type="button">⚙️ Đổi lựa chọn</button>
         <a class="secondary-btn" href="../../">← Về Menu chính</a>
       </div>
     </div>

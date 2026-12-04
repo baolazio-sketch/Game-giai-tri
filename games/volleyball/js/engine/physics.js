@@ -39,6 +39,7 @@ import {
   SERVE_Y,
   SHOT_PRESETS
 } from '../config.js';
+import { applyComboShot } from './combo.js';
 
 function createPlayerState(id, side) {
   return {
@@ -73,6 +74,7 @@ export function createPhysicsState() {
       rot: 0,
       vrot: 0,
       isStrike: false,
+      comboFx: null,
       lastHitBy: null
     },
     ballGroundedThisRally: false,
@@ -93,6 +95,7 @@ export function resetEntitiesForServe(phys, serveSide = 'left') {
   phys.ball.rot = 0;
   phys.ball.vrot = 0;
   phys.ball.isStrike = false;
+  phys.ball.comboFx = null;
   phys.ball.lastHitBy = null;
   phys.ballGroundedThisRally = false;
   phys.netEventCooldown = 0;
@@ -112,14 +115,15 @@ function approach(current, target, maxDelta) {
 
 function normalizeInput(raw) {
   if (!raw) {
-    return { left: false, right: false, up: false, down: false, action: false };
+    return { left: false, right: false, up: false, down: false, action: false, combo: false };
   }
   return {
     left: Boolean(raw.left),
     right: Boolean(raw.right),
     up: Boolean(raw.up),
     down: Boolean(raw.down),
-    action: Boolean(raw.action)
+    action: Boolean(raw.action),
+    combo: Boolean(raw.combo)
   };
 }
 
@@ -292,6 +296,7 @@ function resolveCourtAndNetCollisions(phys, prevX, prevY, options, events) {
       b.vx = prevSide * Math.max(1.2, speed * NET_RESTITUTION);
       b.vrot = -b.vx * 1.5;
       b.isStrike = false;
+      b.comboFx = null;
       if (phys.netEventCooldown <= 0) {
         phys.netEventCooldown = 0.07;
         events.push({ type: 'net_hit', x: prevSide * NET_HALF_W, y: b.y, speed });
@@ -307,7 +312,6 @@ function resolveCourtAndNetCollisions(phys, prevX, prevY, options, events) {
       let ny;
       let nudgeDir = 0;
       if (Math.abs(dx) < 0.08) {
-        // Dead-center top-net slide nudge so ball never balances forever
         nudgeDir = Math.abs(b.vx) > 0.05 ? Math.sign(b.vx) : (prevX < 0 ? -1 : 1);
         nx = nudgeDir * 0.28;
         ny = Math.sqrt(1 - nx * nx);
@@ -329,6 +333,7 @@ function resolveCourtAndNetCollisions(phys, prevX, prevY, options, events) {
       }
       b.vrot = -b.vx * 1.4;
       b.isStrike = false;
+      b.comboFx = null;
       if (phys.netEventCooldown <= 0 && speed > 0.4) {
         phys.netEventCooldown = 0.07;
         events.push({ type: 'net_hit', x: b.x, y: NET_HEIGHT, speed });
@@ -339,6 +344,7 @@ function resolveCourtAndNetCollisions(phys, prevX, prevY, options, events) {
   // Ground collision
   if (b.y - BALL_R <= GROUND_Y) {
     b.y = GROUND_Y + BALL_R;
+    b.comboFx = null;
     if (options.mode === 'match' && options.allowScoring && !phys.ballGroundedThisRally) {
       phys.ballGroundedThisRally = true;
       const loserSide = b.x < 0 ? 'left' : 'right';
@@ -371,9 +377,40 @@ function classifyStrikeDir(p, input) {
   return 'neutral';
 }
 
-function applyPlayerBallHit(p, b, input, nx, ny, events) {
-  const courtDir = -p.side; // +1 for left player aiming right, -1 for right player aiming left
+function applyPlayerBallHit(p, b, input, nx, ny, options, events) {
+  const courtDir = -p.side;
   const inAir = p.y > GROUND_Y + PLAYER_R + SHOT_PRESETS.strikeDown.airThreshold;
+  const comboDef = typeof options.consumeCombo === 'function' ? options.consumeCombo(p.id) : null;
+
+  if (comboDef) {
+    applyComboShot(p, b, comboDef);
+    p.hitCooldown = HIT_COOLDOWN;
+    b.lastHitBy = p.id;
+    events.push({
+      type: 'combo_hit',
+      playerId: p.id,
+      comboName: comboDef.name,
+      archetype: comboDef.archetype,
+      colorPrimary: comboDef.colorPrimary,
+      colorSecondary: comboDef.colorSecondary,
+      sfxPitch: comboDef.sfxPitch,
+      x: b.x,
+      y: b.y
+    });
+    events.push({
+      type: 'ball_hit',
+      playerId: p.id,
+      x: b.x,
+      y: b.y,
+      isStrike: true,
+      strikeDir: 'combo',
+      validTouch: false,
+      speed: Math.hypot(b.vx, b.vy)
+    });
+    return;
+  }
+
+  b.comboFx = null;
   const isStrike = Boolean(input.action);
 
   if (isStrike) {
@@ -456,7 +493,6 @@ function resolvePlayerBallCollisions(phys, p1Input, p2Input, options, events) {
     { p: phys.p2, inp: p2Input }
   ];
 
-  // Process closer player first for fairness
   players.sort((a, c) => {
     const da = Math.hypot(b.x - a.p.x, b.y - a.p.y);
     const dc = Math.hypot(b.x - c.p.x, b.y - c.p.y);
@@ -493,9 +529,8 @@ function resolvePlayerBallCollisions(phys, p1Input, p2Input, options, events) {
       }
 
       if (p.hitCooldown <= 0) {
-        applyPlayerBallHit(p, b, inp, nx, ny, events);
+        applyPlayerBallHit(p, b, inp, nx, ny, options, events);
       } else {
-        // Prevent overlap bounce spam during hit cooldown
         const vn = b.vx * nx + b.vy * ny;
         if (vn < 0) {
           b.vx -= vn * nx;
@@ -510,7 +545,7 @@ export function stepPhysics(phys, rawP1Input, rawP2Input, dt, options = {}) {
   const mode = options.mode === 'practice' ? 'practice' : 'match';
   const allowScoring = options.allowScoring !== false;
   const freezeBall = Boolean(options.freezeBall);
-  const stepOptions = { mode, allowScoring };
+  const stepOptions = { mode, allowScoring, consumeCombo: options.consumeCombo };
 
   const p1Input = normalizeInput(rawP1Input);
   const p2Input = normalizeInput(rawP2Input);
@@ -536,7 +571,21 @@ export function stepPhysics(phys, rawP1Input, rawP2Input, dt, options = {}) {
     const prevX = b.x;
     const prevY = b.y;
 
-    b.vy -= BALL_GRAVITY * subDt;
+    let ay = -BALL_GRAVITY;
+    if (b.comboFx) {
+      b.comboFx.age += subDt;
+      if (b.comboFx.archetype === 'wave_curve') {
+        ay += Math.sin(b.comboFx.age * 13) * b.comboFx.curveAmp;
+      } else if (b.comboFx.extraGrav > 0) {
+        const onOpponentSide = (b.comboFx.ownerSide === 'left' && b.x > 0.3) ||
+          (b.comboFx.ownerSide === 'right' && b.x < -0.3);
+        if (onOpponentSide) {
+          ay -= b.comboFx.extraGrav;
+        }
+      }
+    }
+
+    b.vy += ay * subDt;
     const dragFactor = Math.exp(-BALL_AIR_DRAG * subDt);
     b.vx *= dragFactor;
     b.vy *= dragFactor;
@@ -556,6 +605,7 @@ export function stepPhysics(phys, rawP1Input, rawP2Input, dt, options = {}) {
   if (aboveGround && speed < STUCK_SPEED_EPS && (!phys.ballGroundedThisRally || mode === 'practice')) {
     phys.stuckTimer += dt;
     if (phys.stuckTimer >= STUCK_TIME_LIMIT) {
+      b.comboFx = null;
       if (Math.abs(b.x) < 0.8) {
         const pushDir = b.x < 0 ? -1 : 1;
         b.vx = pushDir * 4.2;

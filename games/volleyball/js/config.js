@@ -8,7 +8,7 @@ export const NET_HEIGHT = 2.55;
 export const NET_HALF_W = 0.16;
 export const NET_TOP_R = 0.16;
 
-// Invariant physics hitboxes (completely independent of visual animation frames)
+// Invariant physics hitboxes (completely independent of visual animation frames or skins)
 export const PLAYER_R = 0.72;
 export const BALL_R = 0.50;
 
@@ -55,6 +55,22 @@ export const POINT_CELEBRATION_DURATION = 1.25;
 export const PLAYER_SPAWN_X = 5.6;
 export const SERVE_X = 4.0;
 export const SERVE_Y = 5.8;
+
+// Combo system
+export const COMBO_MAX_ENERGY = 10;
+export const COMBO_CHARGE_WINDOW = 2.6;
+export const COMBO_MIN_TOUCH_GAP = 0.12;
+
+// AFK system
+export const AFK_WARN_SECONDS = 7.0;
+export const AFK_FORFEIT_SECONDS = 10.0;
+
+// AI difficulties
+export const AI_DIFFICULTIES = ['easy', 'normal', 'hard'];
+export const DEFAULT_AI_DIFFICULTY = 'normal';
+
+// Isolated local storage key (settings only, zero personal data or cookies)
+export const STORAGE_KEY = 'arcade_volleyball_v1_settings';
 
 // Deterministic shot presets (no uncontrolled randomness)
 export const SHOT_PRESETS = {

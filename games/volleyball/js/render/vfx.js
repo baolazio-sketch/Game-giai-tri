@@ -1,7 +1,7 @@
 import { BALL_R } from '../config.js';
 
-const MAX_PARTICLES = 220;
-const MAX_RINGS = 16;
+const MAX_PARTICLES = 240;
+const MAX_RINGS = 18;
 const MAX_TRAILS = 14;
 const MAX_POPUPS = 6;
 
@@ -10,6 +10,8 @@ export function createVfxManager(scene, popupContainer) {
   const dummy = new THREE.Object3D();
   const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
   const tmpColor = new THREE.Color();
+
+  let qualityScale = 1.0;
 
   // --- Instanced Particle Pool ---
   const partGeo = new THREE.SphereGeometry(0.11, 8, 8);
@@ -38,8 +40,9 @@ export function createVfxManager(scene, popupContainer) {
   let partCursor = 0;
 
   function spawnParticles(x, y, z, hexColor, count, speed, upBias = 2.5, life = 0.45) {
+    const actualCount = Math.max(2, Math.round(count * qualityScale));
     tmpColor.setHex(hexColor);
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < actualCount; i++) {
       const idx = partCursor;
       partCursor = (partCursor + 1) % MAX_PARTICLES;
       const p = particles[idx];
@@ -75,26 +78,35 @@ export function createVfxManager(scene, popupContainer) {
     const mesh = new THREE.Mesh(ringGeo, mat);
     mesh.visible = false;
     scene.add(mesh);
-    rings.push({ mesh, active: false, life: 0, maxLife: 0.35, maxScale: 2.4 });
+    rings.push({ mesh, active: false, life: 0, maxLife: 0.36, maxScale: 2.4 });
   }
 
   function spawnRing(x, y, z, hexColor, maxScale = 2.5, rotX = Math.PI / 2) {
     const r = rings[ringCursor];
     ringCursor = (ringCursor + 1) % MAX_RINGS;
     r.active = true;
-    r.life = 0.35;
-    r.maxLife = 0.35;
+    r.life = 0.36;
+    r.maxLife = 0.36;
     r.maxScale = maxScale;
     r.mesh.visible = true;
     r.mesh.position.set(x, y, z);
     r.mesh.rotation.set(rotX, 0, 0);
     r.mesh.scale.setScalar(1);
     r.mesh.material.color.setHex(hexColor);
-    r.mesh.material.opacity = 0.88;
+    r.mesh.material.opacity = 0.82;
+  }
+
+  function spawnComboBurst(x, y, colorPrimary, colorSecondary, archetype) {
+    // Non-obscuring crisp radial bursts tuned per combo archetype
+    const ringScale = archetype === 'power_drive' ? 3.5 : 3.0;
+    spawnRing(x, y, 0.16, colorPrimary, ringScale, 0);
+    spawnRing(x, y, 0.18, colorSecondary, ringScale * 0.72, 0);
+    spawnParticles(x, y, 0, colorPrimary, 18, 7.0, 2.8, 0.48);
+    spawnParticles(x, y, 0, colorSecondary, 12, 5.4, 2.2, 0.40);
   }
 
   // --- Ball Strike Trail Pool ---
-  const trailGeo = new THREE.SphereGeometry(BALL_R * 0.84, 12, 12);
+  const trailGeo = new THREE.SphereGeometry(BALL_R * 0.80, 12, 12);
   const trails = [];
   let trailCursor = 0;
   for (let i = 0; i < MAX_TRAILS; i++) {
@@ -114,13 +126,13 @@ export function createVfxManager(scene, popupContainer) {
     const t = trails[trailCursor];
     trailCursor = (trailCursor + 1) % MAX_TRAILS;
     t.active = true;
-    t.life = 0.22;
-    t.maxLife = 0.22;
+    t.life = 0.20;
+    t.maxLife = 0.20;
     t.mesh.visible = true;
     t.mesh.position.set(x, y, z);
     t.mesh.scale.setScalar(1);
     t.mesh.material.color.setHex(hexColor);
-    t.mesh.material.opacity = 0.52;
+    t.mesh.material.opacity = 0.45;
   }
 
   // --- Projected Screen Popups ---
@@ -178,7 +190,7 @@ export function createVfxManager(scene, popupContainer) {
       }
       const prog = 1 - r.life / r.maxLife;
       r.mesh.scale.setScalar(1 + prog * (r.maxScale - 1));
-      r.mesh.material.opacity = (1 - prog) * 0.85;
+      r.mesh.material.opacity = (1 - prog) * 0.82;
     }
 
     for (const t of trails) {
@@ -191,7 +203,7 @@ export function createVfxManager(scene, popupContainer) {
       }
       const ratio = t.life / t.maxLife;
       t.mesh.scale.setScalar(ratio);
-      t.mesh.material.opacity = ratio * 0.52;
+      t.mesh.material.opacity = ratio * 0.45;
     }
   }
 
@@ -224,8 +236,12 @@ export function createVfxManager(scene, popupContainer) {
   }
 
   return {
+    setQuality(quality) {
+      qualityScale = quality === 'low' ? 0.5 : 1.0;
+    },
     spawnParticles,
     spawnRing,
+    spawnComboBurst,
     spawnTrail,
     spawnPopup,
     update,

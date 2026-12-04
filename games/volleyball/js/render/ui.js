@@ -1,8 +1,12 @@
-import { DEFAULT_WIN_SCORE } from '../config.js';
+import { COMBO_MAX_ENERGY, AFK_FORFEIT_SECONDS } from '../config.js';
+import { CHARACTER_GROUPS, CHARACTERS, getCharacterById } from '../content/characters.js';
+import { ARENAS } from '../content/arenas.js';
+import { BALLS } from '../content/balls.js';
 
-export function createUiController(handlers) {
+export function createUiController(initialSettings, handlers) {
   const menuOverlay = document.getElementById('menu-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
+  const settingsOverlay = document.getElementById('settings-overlay');
   const gameoverOverlay = document.getElementById('gameover-overlay');
   const touchControls = document.getElementById('touch-controls');
 
@@ -10,8 +14,14 @@ export function createUiController(handlers) {
   const btnPause = document.getElementById('btn-pause');
   const btnRestart = document.getElementById('btn-restart');
   const btnResetBall = document.getElementById('btn-reset-ball');
+  const btnPracticeCombo = document.getElementById('btn-practice-combo');
   const btnTouchToggle = document.getElementById('btn-touch-toggle');
   const btnSound = document.getElementById('btn-sound');
+  const btnTouchCombo = document.getElementById('btn-touch-combo');
+
+  const btnOpenSettingsMenu = document.getElementById('btn-open-settings-menu');
+  const btnOpenSettingsPause = document.getElementById('btn-open-settings-pause');
+  const btnSettingsClose = document.getElementById('btn-settings-close');
 
   const btnResume = document.getElementById('btn-resume');
   const btnPauseRestart = document.getElementById('btn-pause-restart');
@@ -25,142 +35,399 @@ export function createUiController(handlers) {
   const hudScoreRight = document.getElementById('hud-score-right');
   const hudModeBadge = document.getElementById('hud-mode-badge');
   const hudPhaseBanner = document.getElementById('hud-phase-banner');
+  const afkBanner = document.getElementById('afk-banner');
+  const rotateHint = document.getElementById('rotate-hint');
+  const btnDismissRotate = document.getElementById('btn-dismiss-rotate');
+
+  const comboBarLeft = document.getElementById('combo-bar-left');
+  const comboBarRight = document.getElementById('combo-bar-right');
+  const hudP1Name = document.getElementById('hud-p1-name');
+  const hudP2Name = document.getElementById('hud-p2-name');
+  const hudP1Energy = document.getElementById('hud-p1-energy');
+  const hudP2Energy = document.getElementById('hud-p2-energy');
+  const hudP1Fill = document.getElementById('hud-p1-fill');
+  const hudP2Fill = document.getElementById('hud-p2-fill');
+
+  const aiDiffSection = document.getElementById('ai-diff-section');
   const scoreSection = document.getElementById('win-score-section');
+  const charFilterRow = document.getElementById('char-filter-row');
+  const charGrid = document.getElementById('char-grid');
+  const charComboPreview = document.getElementById('char-combo-preview');
+  const arenaGrid = document.getElementById('arena-grid');
+  const ballGrid = document.getElementById('ball-grid');
+
   const overTitle = document.getElementById('over-title');
+  const overReason = document.getElementById('over-reason');
   const overScore = document.getElementById('over-score');
 
-  const modeTabs = Array.from(document.querySelectorAll('[data-mode]'));
-  const scorePills = Array.from(document.querySelectorAll('[data-win-score]'));
+  // Settings controls
+  const chkBgm = document.getElementById('chk-bgm');
+  const rngBgm = document.getElementById('rng-bgm');
+  const chkSfx = document.getElementById('chk-sfx');
+  const rngSfx = document.getElementById('rng-sfx');
+  const btnHandRight = document.getElementById('btn-hand-right');
+  const btnHandLeft = document.getElementById('btn-hand-left');
+  const rngTouchScale = document.getElementById('rng-touch-scale');
+  const rngTouchOpacity = document.getElementById('rng-touch-opacity');
+  const btnGfxHigh = document.getElementById('btn-gfx-high');
+  const btnGfxLow = document.getElementById('btn-gfx-low');
+  const chkBgFx = document.getElementById('chk-bg-fx');
 
-  let selectedMode = 'practice';
-  let selectedWinScore = DEFAULT_WIN_SCORE;
+  const modeTabs = Array.from(document.querySelectorAll('[data-mode]'));
+  const diffTabs = Array.from(document.querySelectorAll('[data-diff]'));
+  const scorePills = Array.from(document.querySelectorAll('[data-win-score]'));
+  const charSideTabs = Array.from(document.querySelectorAll('[data-char-side]'));
+
+  const cfg = { ...initialSettings };
+  let editingSide = 'left';
+  let activeGroup = 'all';
+  let settingsOpen = false;
+  let rotateDismissed = false;
 
   const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
   let touchEnabled = isTouchDevice;
 
-  function syncModeSelection() {
-    modeTabs.forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.mode === selectedMode);
-    });
-    const isPractice = selectedMode === 'practice';
-    scoreSection.classList.toggle('dimmed', isPractice);
-    scorePills.forEach((p) => { p.disabled = isPractice; });
+  function setText(el, next) {
+    if (el && el.textContent !== next) el.textContent = next;
   }
 
-  function syncScoreSelection() {
-    scorePills.forEach((btn) => {
-      btn.classList.toggle('active', Number(btn.dataset.winScore) === selectedWinScore);
-    });
+  function setDisplay(el, next) {
+    if (el && el.style.display !== next) el.style.display = next;
   }
 
   function setButtonParts(btn, icon, label) {
     const iconEl = btn.querySelector('.btn-icon');
     const labelEl = btn.querySelector('.btn-label');
-    if (iconEl) iconEl.textContent = icon;
-    if (labelEl) labelEl.textContent = label;
-    btn.setAttribute('aria-label', label);
-    btn.title = label;
+    if (iconEl && iconEl.textContent !== icon) iconEl.textContent = icon;
+    if (labelEl && labelEl.textContent !== label) labelEl.textContent = label;
+    if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
+    if (btn.title !== label) btn.title = label;
   }
 
-  function syncTouchControlsVisibility(inGameplay) {
-    touchControls.classList.toggle('active', touchEnabled && inGameplay);
-    setButtonParts(btnTouchToggle, '🎮', touchEnabled ? 'Ẩn nút' : 'Nút cảm ứng');
+  function syncModeDiffScoreUI() {
+    modeTabs.forEach((b) => b.classList.toggle('active', b.dataset.mode === cfg.mode));
+    diffTabs.forEach((b) => b.classList.toggle('active', b.dataset.diff === cfg.difficulty));
+    scorePills.forEach((b) => b.classList.toggle('active', Number(b.dataset.winScore) === cfg.winScore));
+
+    const isPractice = cfg.mode === 'practice';
+    const isAi = cfg.mode === 'ai';
+    scoreSection.classList.toggle('dimmed', isPractice);
+    scorePills.forEach((b) => { b.disabled = isPractice; });
+    aiDiffSection.classList.toggle('dimmed', !isAi);
+    diffTabs.forEach((b) => { b.disabled = !isAi; });
   }
 
-  modeTabs.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      selectedMode = btn.dataset.mode;
-      syncModeSelection();
+  function renderCharacterFilters() {
+    charFilterRow.textContent = '';
+    CHARACTER_GROUPS.forEach((grp) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mini-tab' + (grp.id === activeGroup ? ' active' : '');
+      btn.textContent = grp.label;
+      btn.addEventListener('click', () => {
+        activeGroup = grp.id;
+        renderCharacterFilters();
+        renderCharacterGrid();
+      });
+      charFilterRow.appendChild(btn);
     });
-  });
+  }
 
-  scorePills.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      selectedWinScore = Number(btn.dataset.winScore);
-      syncScoreSelection();
+  function renderCharacterGrid() {
+    charGrid.textContent = '';
+    const selectedId = editingSide === 'left' ? cfg.leftCharId : cfg.rightCharId;
+    const list = activeGroup === 'all'
+      ? CHARACTERS
+      : CHARACTERS.filter((c) => c.group === activeGroup);
+
+    list.forEach((c) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'char-card' + (c.id === selectedId ? ' selected' : '');
+      card.dataset.charId = c.id;
+
+      const dot = document.createElement('div');
+      dot.className = 'char-dot';
+      dot.style.background = c.palette.hex;
+      dot.textContent = c.badge;
+
+      const nm = document.createElement('div');
+      nm.className = 'char-name';
+      nm.textContent = c.name;
+
+      card.append(dot, nm);
+      card.addEventListener('click', () => {
+        if (editingSide === 'left') cfg.leftCharId = c.id;
+        else cfg.rightCharId = c.id;
+        renderCharacterGrid();
+        updateComboPreview();
+        handlers.onLoadoutPreview(cfg);
+      });
+      charGrid.appendChild(card);
     });
-  });
+    updateComboPreview();
+  }
 
-  btnStart.addEventListener('click', () => {
-    handlers.onStart({ mode: selectedMode, winScore: selectedWinScore });
-  });
+  function updateComboPreview() {
+    const ch = getCharacterById(editingSide === 'left' ? cfg.leftCharId : cfg.rightCharId);
+    const sideLabel = editingSide === 'left' ? 'P1' : 'P2/AI';
+    charComboPreview.textContent = `${sideLabel}: ${ch.badge} ${ch.name} • Tuyệt chiêu: ${ch.combo.name}`;
+  }
 
+  function renderSwatchGrid(container, items, selectedId, onPick) {
+    container.textContent = '';
+    items.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swatch-btn' + (item.id === selectedId ? ' active' : '');
+      btn.dataset.itemId = item.id;
+
+      const dot = document.createElement('span');
+      dot.className = 'swatch-dot';
+      dot.style.background = item.swatch;
+
+      const txt = document.createElement('span');
+      txt.textContent = item.name;
+
+      btn.append(dot, txt);
+      btn.addEventListener('click', () => {
+        onPick(item.id);
+      });
+      container.appendChild(btn);
+    });
+  }
+
+  function renderArenaAndBallGrids() {
+    renderSwatchGrid(arenaGrid, ARENAS, cfg.arenaId, (id) => {
+      cfg.arenaId = id;
+      renderArenaAndBallGrids();
+      handlers.onLoadoutPreview(cfg);
+    });
+    renderSwatchGrid(ballGrid, BALLS, cfg.ballId, (id) => {
+      cfg.ballId = id;
+      renderArenaAndBallGrids();
+      handlers.onLoadoutPreview(cfg);
+    });
+  }
+
+  function syncSettingsUI() {
+    chkBgm.checked = cfg.bgmEnabled;
+    rngBgm.value = String(cfg.bgmVolume);
+    chkSfx.checked = cfg.sfxEnabled;
+    rngSfx.value = String(cfg.sfxVolume);
+    btnHandRight.classList.toggle('active', cfg.touchHandedness === 'right');
+    btnHandLeft.classList.toggle('active', cfg.touchHandedness === 'left');
+    rngTouchScale.value = String(cfg.touchScale);
+    rngTouchOpacity.value = String(cfg.touchOpacity);
+    btnGfxHigh.classList.toggle('active', cfg.graphicsQuality === 'high');
+    btnGfxLow.classList.toggle('active', cfg.graphicsQuality === 'low');
+    chkBgFx.checked = cfg.bgEffectsEnabled;
+
+    const allMuted = !cfg.bgmEnabled && !cfg.sfxEnabled;
+    setButtonParts(btnSound, allMuted ? '🔇' : '🔊', allMuted ? 'Tắt tiếng' : 'Âm thanh');
+  }
+
+  function emitSettingsChange(partial) {
+    Object.assign(cfg, partial);
+    syncSettingsUI();
+    handlers.onSettingsChange(cfg);
+  }
+
+  // Event bindings
+  modeTabs.forEach((b) => b.addEventListener('click', () => {
+    cfg.mode = b.dataset.mode;
+    syncModeDiffScoreUI();
+    handlers.onSettingsChange({ mode: cfg.mode });
+  }));
+
+  diffTabs.forEach((b) => b.addEventListener('click', () => {
+    cfg.difficulty = b.dataset.diff;
+    syncModeDiffScoreUI();
+    handlers.onLoadoutPreview(cfg);
+  }));
+
+  scorePills.forEach((b) => b.addEventListener('click', () => {
+    cfg.winScore = Number(b.dataset.winScore);
+    syncModeDiffScoreUI();
+    handlers.onSettingsChange({ winScore: cfg.winScore });
+  }));
+
+  charSideTabs.forEach((b) => b.addEventListener('click', () => {
+    editingSide = b.dataset.charSide;
+    charSideTabs.forEach((x) => x.classList.toggle('active', x.dataset.charSide === editingSide));
+    renderCharacterGrid();
+  }));
+
+  btnStart.addEventListener('click', () => handlers.onStart(cfg));
   btnPause.addEventListener('click', () => handlers.onTogglePause());
   btnResume.addEventListener('click', () => handlers.onTogglePause(false));
   btnRestart.addEventListener('click', () => handlers.onRestart());
   btnPauseRestart.addEventListener('click', () => handlers.onRestart());
   btnOverRestart.addEventListener('click', () => handlers.onRestart());
-
   btnPauseMode.addEventListener('click', () => handlers.onOpenMenu());
   btnOverMode.addEventListener('click', () => handlers.onOpenMenu());
-
   btnResetBall.addEventListener('click', () => handlers.onResetPracticeBall());
+  btnPracticeCombo.addEventListener('click', () => handlers.onFillPracticeCombo());
 
   btnTouchToggle.addEventListener('click', () => {
     touchEnabled = !touchEnabled;
     const inPlay = menuOverlay.classList.contains('hidden') &&
       pauseOverlay.classList.contains('hidden') &&
-      gameoverOverlay.classList.contains('hidden');
-    syncTouchControlsVisibility(inPlay);
+      gameoverOverlay.classList.contains('hidden') &&
+      !settingsOpen;
+    touchControls.classList.toggle('active', touchEnabled && inPlay);
+    setButtonParts(btnTouchToggle, '🎮', touchEnabled ? 'Ẩn nút' : 'Nút cảm ứng');
   });
 
   btnSound.addEventListener('click', () => {
-    const muted = handlers.onToggleMute();
-    setButtonParts(btnSound, muted ? '🔇' : '🔊', muted ? 'Tắt tiếng' : 'Âm thanh');
+    const anyOn = cfg.bgmEnabled || cfg.sfxEnabled;
+    emitSettingsChange({ bgmEnabled: !anyOn, sfxEnabled: !anyOn });
   });
 
-  syncModeSelection();
-  syncScoreSelection();
+  function openSettings() {
+    settingsOpen = true;
+    settingsOverlay.classList.remove('hidden');
+  }
+
+  function closeSettings() {
+    settingsOpen = false;
+    settingsOverlay.classList.add('hidden');
+  }
+
+  btnOpenSettingsMenu.addEventListener('click', openSettings);
+  btnOpenSettingsPause.addEventListener('click', openSettings);
+  btnSettingsClose.addEventListener('click', closeSettings);
+
+  chkBgm.addEventListener('change', () => emitSettingsChange({ bgmEnabled: chkBgm.checked }));
+  rngBgm.addEventListener('input', () => emitSettingsChange({ bgmVolume: Number(rngBgm.value) }));
+  chkSfx.addEventListener('change', () => emitSettingsChange({ sfxEnabled: chkSfx.checked }));
+  rngSfx.addEventListener('input', () => emitSettingsChange({ sfxVolume: Number(rngSfx.value) }));
+  btnHandRight.addEventListener('click', () => emitSettingsChange({ touchHandedness: 'right' }));
+  btnHandLeft.addEventListener('click', () => emitSettingsChange({ touchHandedness: 'left' }));
+  rngTouchScale.addEventListener('input', () => emitSettingsChange({ touchScale: Number(rngTouchScale.value) }));
+  rngTouchOpacity.addEventListener('input', () => emitSettingsChange({ touchOpacity: Number(rngTouchOpacity.value) }));
+  btnGfxHigh.addEventListener('click', () => emitSettingsChange({ graphicsQuality: 'high' }));
+  btnGfxLow.addEventListener('click', () => emitSettingsChange({ graphicsQuality: 'low' }));
+  chkBgFx.addEventListener('change', () => emitSettingsChange({ bgEffectsEnabled: chkBgFx.checked }));
+
+  btnDismissRotate.addEventListener('click', () => {
+    rotateDismissed = true;
+    rotateHint.classList.remove('show');
+  });
+
+  syncModeDiffScoreUI();
+  renderCharacterFilters();
+  renderCharacterGrid();
+  renderArenaAndBallGrids();
+  syncSettingsUI();
 
   return {
+    getCurrentSettings() {
+      return { ...cfg };
+    },
+    isSettingsOpen() {
+      return settingsOpen;
+    },
+    closeSettings,
     updateFromMatch(matchState) {
       const inMenu = matchState.phase === 'menu';
       const inPause = !inMenu && matchState.paused && matchState.phase !== 'match_over';
       const inOver = matchState.phase === 'match_over';
-      const inGameplay = !inMenu && !inPause && !inOver;
+      const inGameplay = !inMenu && !inPause && !inOver && !settingsOpen;
 
       menuOverlay.classList.toggle('hidden', !inMenu);
       pauseOverlay.classList.toggle('hidden', !inPause);
       gameoverOverlay.classList.toggle('hidden', !inOver);
 
       const isPractice = matchState.mode === 'practice';
-      btnResetBall.style.display = (!inMenu && isPractice) ? 'inline-flex' : 'none';
-      btnPause.style.display = inMenu ? 'none' : 'inline-flex';
-      btnRestart.style.display = inMenu ? 'none' : 'inline-flex';
-      scoreGroup.style.display = inMenu ? 'none' : 'flex';
+      setDisplay(btnResetBall, (!inMenu && isPractice) ? 'inline-flex' : 'none');
+      setDisplay(btnPracticeCombo, (!inMenu && isPractice) ? 'inline-flex' : 'none');
+      setDisplay(btnPause, inMenu ? 'none' : 'inline-flex');
+      setDisplay(btnRestart, inMenu ? 'none' : 'inline-flex');
+      setDisplay(scoreGroup, inMenu ? 'none' : 'flex');
+
+      comboBarLeft.classList.toggle('show', !inMenu);
+      comboBarRight.classList.toggle('show', !inMenu);
 
       if (isPractice) {
-        hudScoreLeft.textContent = `Rally: ${matchState.rallyCount}`;
-        hudScoreRight.textContent = `Kỷ lục: ${matchState.bestRally}`;
-        hudModeBadge.textContent = 'CHẾ ĐỘ LUYỆN TẬP';
+        setText(hudScoreLeft, `R${matchState.rallyCount}`);
+        setText(hudScoreRight, `Max ${matchState.bestRally}`);
+        setText(hudModeBadge, 'CHẾ ĐỘ LUYỆN TẬP');
       } else {
-        hudScoreLeft.textContent = String(matchState.scores.left);
-        hudScoreRight.textContent = String(matchState.scores.right);
-        const modeLabel = matchState.mode === 'ai' ? '1P vs AI' : '2P Cùng Máy';
-        hudModeBadge.textContent = `${modeLabel} • Mục tiêu ${matchState.winScore} điểm`;
+        setText(hudScoreLeft, String(matchState.scores.left));
+        setText(hudScoreRight, String(matchState.scores.right));
+        const diffLabel = matchState.difficulty === 'easy' ? 'Dễ' : matchState.difficulty === 'hard' ? 'Khó' : 'Vừa';
+        const modeLabel = matchState.mode === 'ai' ? `1P vs AI (${diffLabel})` : '2P Cùng Máy';
+        setText(hudModeBadge, `${modeLabel} • ${matchState.winScore} điểm`);
       }
 
+      // Combo Energy Bars
+      const cLeft = getCharacterById(matchState.leftCharId);
+      const cRight = getCharacterById(matchState.rightCharId);
+      const eLeft = matchState.comboEnergy.left;
+      const eRight = matchState.comboEnergy.right;
+      const chLeft = matchState.comboCharged.left > 0;
+      const chRight = matchState.comboCharged.right > 0;
+
+      setText(hudP1Name, `${cLeft.badge} ${cLeft.name}`);
+      setText(hudP2Name, `${cRight.badge} ${cRight.name}`);
+      setText(hudP1Energy, chLeft ? 'ĐANG BẬT!' : `${eLeft}/${COMBO_MAX_ENERGY}`);
+      setText(hudP2Energy, chRight ? 'ĐANG BẬT!' : `${eRight}/${COMBO_MAX_ENERGY}`);
+      const wLeft = `${(eLeft / COMBO_MAX_ENERGY) * 100}%`;
+      const wRight = `${(eRight / COMBO_MAX_ENERGY) * 100}%`;
+      if (hudP1Fill.style.width !== wLeft) hudP1Fill.style.width = wLeft;
+      if (hudP2Fill.style.width !== wRight) hudP2Fill.style.width = wRight;
+      comboBarLeft.classList.toggle('ready', eLeft >= COMBO_MAX_ENERGY || chLeft);
+      comboBarRight.classList.toggle('ready', eRight >= COMBO_MAX_ENERGY || chRight);
+
+      // Unlock touch Combo button ONLY when P1 energy reaches 10
+      const p1ComboAvailable = eLeft >= COMBO_MAX_ENERGY;
+      btnTouchCombo.disabled = !p1ComboAvailable;
+      btnTouchCombo.classList.toggle('locked', !p1ComboAvailable);
+
+      // AFK warning banner
+      const afkLeft = matchState.afk.left;
+      const afkRight = matchState.afk.right;
+      if (!isPractice && matchState.phase === 'playing' && (afkLeft.warned || afkRight.warned)) {
+        const activeSide = afkLeft.warned ? afkLeft : afkRight;
+        const who = afkLeft.warned ? 'Người 1' : 'Người 2';
+        const secs = Math.max(1, Math.ceil(AFK_FORFEIT_SECONDS - activeSide.timer));
+        setText(afkBanner, `⚠️ ${who} không thao tác! Thua sau ${secs}s`);
+        afkBanner.classList.add('show');
+      } else {
+        afkBanner.classList.remove('show');
+      }
+
+      // Phase Banner
       if (matchState.phase === 'serve_ready') {
-        hudPhaseBanner.textContent = matchState.serveSide === 'left'
+        setText(hudPhaseBanner, matchState.serveSide === 'left'
           ? 'GIAO BÓNG — BÊN TRÁI'
-          : 'GIAO BÓNG — BÊN PHẢI';
+          : 'GIAO BÓNG — BÊN PHẢI');
         hudPhaseBanner.classList.add('show');
       } else if (matchState.phase === 'point_scored') {
-        hudPhaseBanner.textContent = 'GHI ĐIỂM!';
+        setText(hudPhaseBanner, 'GHI ĐIỂM!');
         hudPhaseBanner.classList.add('show');
       } else {
         hudPhaseBanner.classList.remove('show');
       }
 
+      // Portrait Rotate Hint
+      const isNarrowPortrait = window.innerWidth < 600 && window.innerHeight > window.innerWidth;
+      rotateHint.classList.toggle('show', (isTouchDevice || touchEnabled) && isNarrowPortrait && !rotateDismissed && inGameplay);
+
       if (inOver) {
         const winText = matchState.winner === 'left'
-          ? '🏆 NGƯỜI CHƠI TRÁI CHIẾN THẮNG!'
-          : (matchState.mode === 'ai' ? '🤖 MÁY CHIẾN THẮNG!' : '🏆 NGƯỜI CHƠI PHẢI CHIẾN THẮNG!');
-        overTitle.textContent = winText;
-        overScore.textContent = `Tỷ số cuối: ${matchState.scores.left} - ${matchState.scores.right}`;
+          ? `🏆 ${cLeft.badge} ${cLeft.name} CHIẾN THẮNG!`
+          : (matchState.mode === 'ai' ? `🤖 ${cRight.name} (AI) CHIẾN THẮNG!` : `🏆 ${cRight.badge} ${cRight.name} CHIẾN THẮNG!`);
+        setText(overTitle, winText);
+        setText(overReason, matchState.winReason === 'afk'
+          ? 'Thắng do đối thủ không thao tác trong 10 giây (AFK)'
+          : `Đạt mục tiêu ${matchState.winScore} điểm`);
+        setText(overScore, `Tỷ số: ${matchState.scores.left} - ${matchState.scores.right} • Chuỗi dài nhất: ${matchState.bestRally}`);
       }
 
-      syncTouchControlsVisibility(inGameplay);
+      touchControls.classList.toggle('active', touchEnabled && inGameplay);
+      setButtonParts(btnTouchToggle, '🎮', touchEnabled ? 'Ẩn nút' : 'Nút cảm ứng');
     }
   };
 }

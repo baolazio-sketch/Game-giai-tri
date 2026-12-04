@@ -31,30 +31,39 @@ Cách rollback khi cần:
 - Khôi phục riêng Tháp Bánh 3D: `git checkout backup/thap-banh-original -- index.html`
 - Quay lại trạng thái trước Phase 0.5: `git checkout backup/pre-arcade-refactor` hoặc `git revert <commit>`
 
-## 5. Kiến trúc `games/volleyball/` (Đã triển khai Phase 1 & Lộ trình Phase 2–7)
-Đã chuyển sang module ES6 thuần (`<script type="module">`, không bundler):
+## 5. Kiến trúc hoàn chỉnh `games/volleyball/` (Phases 1–7)
+Module ES6 thuần (`<script type="module">`, không bundler, chạy trực tiếp trên GitHub Pages):
 ```text
 games/volleyball/
 ├── index.html
 ├── css/style.css
 ├── tests/
-│   └── physics.test.mjs   # 6 suite test headless chạy bằng Node.js
+│   ├── physics.test.mjs   # 6 suite test vật lý 120Hz, swept collision, anti-stuck, Practice & 5/10/15
+│   └── full.test.mjs      # 5 suite test 20 nhân vật/8 sân/8 bóng, Combo 0-10, AI 3 cấp, AFK 10s, Storage
 └── js/
-    ├── main.js            # Vòng đời game, Pause (ESC/P), resize, dọn listener
-    ├── config.js          # Thông số tập trung: FIXED_DT=1/120, PLAYER_R=0.72, BALL_R=0.50, COURT_HALF_W=8.4...
+    ├── main.js            # Vòng đời game, Pause (ESC/P), auto-pause khi blur tab, throttle HUD 10Hz
+    ├── config.js          # Thông số tập trung (vật lý, hitbox, Combo, AFK, AI, STORAGE_KEY)
+    ├── content/
+    │   ├── characters.js  # 20 chibi nguyên bản (3 nhóm) & 20 combo riêng thuộc 5 archetype cân bằng
+    │   ├── arenas.js      # 8 sân đấu 3D + bảng màu tương phản + hiệu ứng môi trường nhẹ
+    │   └── balls.js       # 8 loại bóng (thuần hình ảnh, không đổi vật lý/hitbox)
     ├── engine/
     │   ├── loop.js        # Fixed-timestep 120Hz + clamp dt (0.05s) + reset accumulator khi pause
-    │   ├── physics.js     # Quỹ đạo 2D-trong-3D, swept substep (0.17u, max 8), rounded net, hit cooldown 0.11s, anti-stuck 0.55s
-    │   ├── input.js       # Keyboard 1P/2P + pointerId multi-touch + blur/visibility reset
-    │   ├── match.js       # State machine (menu/serve_ready/playing/point_scored/match_over), 5/10/15, Practice, AI cơ bản
-    │   └── audio.js       # Web Audio SFX rate-limited
+    │   ├── physics.js     # Quỹ đạo, swept substep (0.17u, max 8), rounded net, hit cooldown 0.11s, anti-stuck
+    │   ├── combo.js       # Năng lượng 0-10 (anti-double-count), kích hoạt/reset, quỹ đạo combo giới hạn tốc độ
+    │   ├── ai.js          # Easy / Normal / Hard phản xạ theo chu kỳ & sai số dự đoán công bằng
+    │   ├── input.js       # Keyboard 1P/2P + pointerId multi-touch + slide-off release + layout trái/phải
+    │   ├── match.js       # State machine, 5/10/15, Practice Mode, AFK 10s (cảnh báo giây 7)
+    │   ├── audio.js       # BGM (menu + sân) & SFX tách kênh, chỉnh âm lượng, rate-limit
+    │   └── storage.js     # arcade_volleyball_v1_settings với sanitize & fallback lỗi JSON
     └── render/
-        ├── renderer.js    # Three.js r128, shadow tiếp xúc, FOV/Z lượng giác cho portrait mobile, freeze khi Pause
-        ├── vfx.js         # Object pooling (220 InstancedMesh particles, 16 rings, 14 trails)
-        └── ui.js          # Menu chế độ, HUD, Pause, Thắng/Thua, toggle nút cảm ứng
+        ├── chibiRig.js    # Rig chibi 3D 20 tạo hình & 8 trạng thái animation (tách khỏi hitbox)
+        ├── renderer.js    # Three.js r128, 8 sân, 8 texture bóng, FOV/Z lượng giác, Đồ họa Cao/Thấp
+        ├── vfx.js         # Object pooling (240 InstancedMesh particles, 18 rings, 14 trails)
+        └── ui.js          # Menu chọn trận, thanh Combo kép, AFK banner, Pause, Cài đặt, Thắng/Thua
 ```
 
-### Quy ước quan trọng trong Physics Phase 1
-- **Hitbox bất biến:** `PLAYER_R = 0.72`, `BALL_R = 0.50`, tách biệt hoàn toàn khỏi hiệu ứng squash/stretch của mesh 3D.
-- **Tách vị trí giao bóng:** `PLAYER_SPAWN_X = ±5.6`, `SERVE_X = ±4.0` (khoảng cách `1.6 > PLAYER_R + BALL_R = 1.22`) để bóng giao không chạm đỉnh đầu nhân vật đứng yên.
-- **Các module dự kiến bổ sung ở Phase 2–7:** `engine/ai.js` (Easy/Normal/Hard), `engine/combo.js` (năng lượng 0–10 & 20 hiệu ứng), `engine/storage.js` (`arcade_volleyball_v1_settings`), `content/characters.js`, `content/arenas.js`, `content/balls.js`.
+### Quy ước kỹ thuật cốt lõi đã khóa
+- **Hitbox bất biến:** `PLAYER_R = 0.72`, `BALL_R = 0.50` — animation 8 trạng thái và 8 loại bóng không làm sai lệch collider.
+- **Tách vị trí giao bóng:** `PLAYER_SPAWN_X = ±5.6`, `SERVE_X = ±4.0` (`1.6 > 1.22`).
+- **Tách biệt dữ liệu:** Chỉ dùng `localStorage` cho `arcade_volleyball_v1_settings` (không cookie, không lưu thông tin cá nhân). `Tháp Bánh 3D` giữ nguyên 100% độc lập.
