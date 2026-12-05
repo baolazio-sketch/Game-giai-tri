@@ -527,7 +527,7 @@ export function createSceneRenderer(canvas, popupContainer) {
     ambientGroup.visible = bgEffectsEnabled;
   }
 
-  function handleEvents(events) {
+  function handleEvents(events, localTeam = 'left') {
     for (const ev of events) {
       if (ev.type === 'jump') {
         vfx.spawnRing(ev.x, 0.05, 0, 0xffffff, 2.0);
@@ -566,7 +566,13 @@ export function createSceneRenderer(canvas, popupContainer) {
       } else if (ev.type === 'ground_score') {
         vfx.spawnParticles(ev.x, 0.18, 0, 0xf6d37c, 20, 5.8, 2.8, 0.50);
         vfx.spawnRing(ev.x, 0.07, 0, 0xef4444, 3.1);
-        vfx.spawnPopup(cam, ev.x, 2.1, '+1 ĐIỂM!', 'combo');
+        if (ev.continuous) {
+          // Chế độ liên tục 90s: bóng rơi sân mình -1 đỏ, sân đối phương +1 xanh
+          const lost = ev.loserSide === localTeam;
+          vfx.spawnPopup(cam, ev.x, 2.1, lost ? '-1' : '+1', lost ? 'score-minus' : 'score-plus');
+        } else {
+          vfx.spawnPopup(cam, ev.x, 2.1, '+1 ĐIỂM!', 'combo');
+        }
       } else if (ev.type === 'match_over') {
         addShake(0.32);
         const burstX = ev.winner === 'left' ? -3.4 : (ev.winner === 'right' ? 3.4 : 0);
