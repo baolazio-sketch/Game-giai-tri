@@ -4,6 +4,9 @@ import { createMatchController } from '../games/volleyball/js/engine/match.js';
 import { createInputReceiver } from '../games/volleyball/js/engine/netSync.js';
 import { VolleyballState } from './VolleyballState.js';
 
+// Số giây giữ chỗ khi một người rớt mạng (vd: chuyển sang Zalo để gửi mã phòng)
+const RECONNECT_SECONDS = 60;
+
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function generateRoomCode(existingCodes) {
@@ -292,7 +295,24 @@ export class VolleyballRoom extends Room {
     }, { except: client });
   }
 
-  onLeave(client) {
+  async onLeave(client, consented) {
+    // Rớt mạng (không phải chủ động thoát): giữ phòng và chờ nối lại
+    if (!consented) {
+      const receiver = client.sessionId === this.state.hostSessionId ? this.hostInput : this.guestInput;
+      receiver.receive({ m: 0 }); // nhả hết nút đang giữ
+      const phase = this.match.state.phase;
+      if (phase !== 'menu' && phase !== 'match_over') {
+        this.match.setPaused(true);
+        this.syncStateFromMatch();
+      }
+      try {
+        await this.allowReconnection(client, RECONNECT_SECONDS);
+        return;
+      } catch (_) {
+        // Hết thời gian chờ: xử lý như đã rời phòng
+      }
+    }
+
     if (client.sessionId === this.state.guestSessionId) {
       this.state.guestSessionId = '';
       this.guestInput.reset();
