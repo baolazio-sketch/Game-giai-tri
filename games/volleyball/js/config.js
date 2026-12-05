@@ -112,4 +112,6 @@ export const SHOT_PRESETS = {
 
 // Single source of truth for the Colyseus online server URL.
 // When deploying to Render, change ONLY this line (e.g. 'wss://your-service.onrender.com').
+// Phòng online cố định (máy chủ và game dùng chung)
+export const FIXED_ROOM_CODE = 'BAONGO';
 export const COLYSEUS_SERVER_URL = 'wss://game-giai-tri-1.onrender.com';
