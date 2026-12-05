@@ -347,6 +347,9 @@ canvas#gl {
 
 .pop.hit { color: #ffffff; font-size: 22px; }
 .pop.combo { color: #fde047; font-size: 30px; }
+.pop.score-minus, .pop.score-plus { font-size: 48px; text-shadow: 0 2px 0 #000, 0 0 8px rgba(0,0,0,.8); }
+.pop.score-minus { color: #ef4444; }
+.pop.score-plus { color: #22c55e; }
 
 @keyframes popUp {
   0% { opacity: 0; transform: translate(-50%, -30%) scale(0.65); }
