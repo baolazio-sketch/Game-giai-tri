@@ -181,7 +181,7 @@ const online = createOnlineManager({
     if (localP && events.some((ev) => (ev.type === 'ball_hit' || ev.type === 'combo_hit') && ev.playerId === localP.id)) {
       input.notifyActionConsumed();
     }
-    sceneRenderer.handleEvents(events);
+    sceneRenderer.handleEvents(events, getLocalTeam());
     audio.handleEvents(events);
     if (ui) {
       onlineHudAcc = 0;
@@ -213,6 +213,12 @@ const online = createOnlineManager({
     }
   }
 });
+
+// Phe của người đang cầm máy này (để hiện +1 xanh / -1 đỏ)
+function getLocalTeam() {
+  const mode = match.state.mode;
+  return mode === 'p2p' && online.getState().role === 'guest' ? 'right' : 'left';
+}
 
 function syncPauseAndInputLock() {
   const locked = match.state.phase === 'menu' || match.state.paused || match.state.phase === 'match_over';
@@ -315,8 +321,8 @@ ui = createUiController(initialSettings, {
     }
   },
   onP2pCreate(cfg) {
-    online.createRoom({
-      mode: cfg.mode === 'p2p2v2' ? 'p2p2v2' : 'p2p',
+    const mode = cfg.mode === 'p2p2v2' ? 'p2p2v2' : 'p2p';
+    online.enterRoom({
       difficulty: cfg.difficulty,
       winScore: cfg.winScore,
       rallyRule: cfg.rallyRule,
@@ -326,7 +332,7 @@ ui = createUiController(initialSettings, {
       right2CharId: cfg.right2CharId,
       arenaId: resolveConcreteArenaId(cfg.arenaId),
       ballId: cfg.ballId
-    });
+    }, mode === 'p2p2v2' ? cfg.left2CharId : cfg.rightCharId, mode);
   },
   async onP2pCopy() {
     const url = online.getInviteUrl();
@@ -482,12 +488,13 @@ const urlParams = new URLSearchParams(window.location.search);
 const invitedRoom = urlParams.get('room');
 const invitedMode = urlParams.get('mode') === 'p2p2v2' ? 'p2p2v2' : 'p2p';
 if (invitedRoom) {
-  const cleanRoom = invitedRoom.toUpperCase();
+  // Link mời: tự vào phòng cố định
   ui.selectMode(invitedMode);
-  ui.setP2pRoomCode(cleanRoom);
-  const s = ui.getCurrentSettings();
-  const guestChar = invitedMode === 'p2p2v2' ? s.left2CharId : s.rightCharId;
-  online.joinRoom(cleanRoom, guestChar, invitedMode);
+  const cfg = ui.getCurrentSettings();
+  online.enterRoom({
+    ...cfg,
+    arenaId: resolveConcreteArenaId(cfg.arenaId)
+  }, invitedMode === 'p2p2v2' ? cfg.left2CharId : cfg.rightCharId, invitedMode);
 }
 
 let hudSyncAcc = 0;
@@ -535,7 +542,7 @@ loop = createGameLoop({
       if (localP && events.some((ev) => (ev.type === 'ball_hit' || ev.type === 'combo_hit') && ev.playerId === localP.id)) {
         input.notifyActionConsumed();
       }
-      sceneRenderer.handleEvents(events);
+      sceneRenderer.handleEvents(events, getLocalTeam());
       audio.handleEvents(events);
       if (match.state.phase === 'match_over') {
         syncPauseAndInputLock();
