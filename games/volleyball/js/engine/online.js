@@ -261,7 +261,8 @@ function connectMqttWs(url, subTopics, handlers) {
   });
 }
 
-export function createOnlineManager(callbacks = {}) {
+export function createOnlineManager(callbacks = {}, options = {}) {
+  const connectTransport = options.connectTransport || connectMqttWs;
   let client = null;
   let role = null; // 'host' | 'guest' | null
   let roomCode = '';
@@ -276,6 +277,19 @@ export function createOnlineManager(callbacks = {}) {
   let heartbeatTimer = 0;
   let joinPollTimer = 0;
   let wakeLock = null;
+  let currentRttMs = null;
+  const rttHistory = [];
+
+  function recordRtt(sentTs) {
+    if (typeof sentTs !== 'number' || !Number.isFinite(sentTs)) return;
+    const rtt = Math.max(1, Math.min(9999, Math.round(Date.now() - sentTs)));
+    currentRttMs = rtt;
+    rttHistory.push(rtt);
+    if (rttHistory.length > 3) rttHistory.shift();
+    if (callbacks.onPing) {
+      callbacks.onPing(rtt, rttHistory.slice());
+    }
+  }
 
   function topicH2G(code = roomCode) { return `${TOPIC_PREFIX}${code}/h2g`; }
   function topicG2H(code = roomCode) { return `${TOPIC_PREFIX}${code}/g2h`; }
@@ -335,8 +349,17 @@ export function createOnlineManager(callbacks = {}) {
     } else if (msg.type === 'input') {
       lastPeerSeenAt = Date.now();
       if (callbacks.onGuestInput) callbacks.onGuestInput(msg.input);
+    } else if (msg.type === 'guest_hit') {
+      lastPeerSeenAt = Date.now();
+      if (callbacks.onGuestHit) callbacks.onGuestHit(msg.hit);
     } else if (msg.type === 'guest_ping') {
       lastPeerSeenAt = Date.now();
+      if (typeof msg.t === 'number' && client && client.isOpen()) {
+        client.publish(topicH2G(), { type: 'host_pong', t: msg.t });
+      }
+    } else if (msg.type === 'guest_pong') {
+      lastPeerSeenAt = Date.now();
+      recordRtt(msg.t);
     } else if (msg.type === 'guest_leave') {
       if (connected) {
         connected = false;
@@ -378,6 +401,12 @@ export function createOnlineManager(callbacks = {}) {
       if (callbacks.onMatchStart) callbacks.onMatchStart(msg.loadout);
     } else if (msg.type === 'snapshot') {
       if (callbacks.onSnapshot) callbacks.onSnapshot(msg.s, msg.events || []);
+    } else if (msg.type === 'host_ping') {
+      if (typeof msg.t === 'number' && client && client.isOpen()) {
+        client.publish(topicG2H(), { type: 'guest_pong', t: msg.t, guestId });
+      }
+    } else if (msg.type === 'host_pong') {
+      recordRtt(msg.t);
     } else if (msg.type === 'host_close') {
       if (connected) {
         connected = false;
@@ -397,7 +426,7 @@ export function createOnlineManager(callbacks = {}) {
     }
     for (const idx of order) {
       try {
-        const cli = await connectMqttWs(BROKERS[idx], subTopics, { onMessage, onClose });
+        const cli = await connectTransport(BROKERS[idx], subTopics, { onMessage, onClose });
         return { cli, idx };
       } catch (_) {}
     }
@@ -429,7 +458,45 @@ export function createOnlineManager(callbacks = {}) {
       client = res.cli;
       brokerIdx = res.idx;
       client.publish(topicHostMeta(roomCode), { type: 'host_ready', loadout: latestHostLoadout, ts: Date.now() }, true);
-      client.publish(topicH2G(roomCode), { type: 'host_ping' });
+      client.publish(topicH2G(roomCode), { type: 'host_ping', t: Date.now() });
+    } catch (_) {}
+  }
+
+  /**
+   * Non-destructive Guest reconnect (P1): reopens socket with the SAME guestId
+   * and roomCode without sending guest_leave or clearing retained state so an
+   * active match is never aborted when Guest switches apps/tabs on mobile.
+   */
+  async function reconnectGuest(myToken, force = false) {
+    if (myToken !== sessionToken || role !== 'guest' || !roomCode) return;
+    if (!force && client && client.isOpen()) return;
+    if (client) {
+      client.close();
+      client = null;
+    }
+    try {
+      const res = await openSocketWithFallback(
+        [topicH2G(roomCode), topicHostMeta(roomCode)],
+        brokerIdx,
+        handleGuestMessage,
+        () => {
+          if (myToken === sessionToken && role === 'guest') {
+            setTimeout(() => reconnectGuest(myToken, true), 1200);
+          }
+        }
+      );
+      if (!res || myToken !== sessionToken) {
+        res?.cli.close();
+        return;
+      }
+      client = res.cli;
+      brokerIdx = res.idx;
+      client.publish(topicG2H(roomCode), { type: 'guest_ping', guestId, t: Date.now() });
+      if (!connected) {
+        const joinPayload = { type: 'join', guestId, charId: guestCharCache, ts: Date.now() };
+        client.publish(topicGuestMeta(roomCode), joinPayload, true);
+        client.publish(topicG2H(roomCode), joinPayload, false);
+      }
     } catch (_) {}
   }
 
@@ -440,7 +507,8 @@ export function createOnlineManager(callbacks = {}) {
         requestWakeLock();
         reconnectHost(sessionToken, true);
       } else if (role === 'guest' && roomCode) {
-        joinRoom(roomCode, guestCharCache, roomMode, brokerIdx);
+        requestWakeLock();
+        reconnectGuest(sessionToken, true);
       }
     }
   }
@@ -473,6 +541,8 @@ export function createOnlineManager(callbacks = {}) {
     role = null;
     roomCode = '';
     guestId = '';
+    currentRttMs = null;
+    rttHistory.length = 0;
   }
 
   async function createRoom(hostLoadout) {
@@ -515,7 +585,7 @@ export function createOnlineManager(callbacks = {}) {
     heartbeatTimer = setInterval(() => {
       if (myToken !== sessionToken) return;
       if (client && client.isOpen()) {
-        client.publish(topicH2G(roomCode), { type: 'host_ping' });
+        client.publish(topicH2G(roomCode), { type: 'host_ping', t: Date.now() });
       }
       if (connected && lastPeerSeenAt > 0 && Date.now() - lastPeerSeenAt > 60000) {
         connected = false;
@@ -523,7 +593,7 @@ export function createOnlineManager(callbacks = {}) {
         emitStatus(`⚠️ Bạn bè bị mất kết nối khỏi phòng ${roomCode}.`, false);
         if (callbacks.onDisconnect) callbacks.onDisconnect('guest_timeout');
       }
-    }, 2500);
+    }, 2000);
   }
 
   async function joinRoom(rawCode, guestCharId, preferredMode = 'p2p', preferredBroker = null) {
@@ -555,6 +625,7 @@ export function createOnlineManager(callbacks = {}) {
     guestCharCache = guestCharId || 'blaze';
     guestId = 'g_' + Math.random().toString(36).slice(2, 8);
     emitStatus(`⏳ Đang vào phòng ${clean}...`, false);
+    requestWakeLock();
 
     const parsedBroker = Number.isInteger(Number(extractedBroker)) && extractedBroker !== null && extractedBroker !== ''
       ? Number(extractedBroker)
@@ -575,13 +646,11 @@ export function createOnlineManager(callbacks = {}) {
 
       let cli = null;
       try {
-        cli = await connectMqttWs(BROKERS[bIdx], [topicH2G(clean), topicHostMeta(clean)], {
+        cli = await connectTransport(BROKERS[bIdx], [topicH2G(clean), topicHostMeta(clean)], {
           onMessage: handleGuestMessage,
           onClose: () => {
-            if (myToken === sessionToken && role === 'guest' && connected) {
-              connected = false;
-              emitStatus('⚠️ Mất kết nối máy chủ phòng. Bấm Vào phòng để kết nối lại.', false);
-              if (callbacks.onDisconnect) callbacks.onDisconnect('ws_closed');
+            if (myToken === sessionToken && role === 'guest') {
+              setTimeout(() => reconnectGuest(myToken, true), 1200);
             }
           }
         });
@@ -634,13 +703,14 @@ export function createOnlineManager(callbacks = {}) {
         const joinPayload = { type: 'join', guestId, charId: guestCharCache, ts: Date.now() };
         client.publish(topicGuestMeta(clean), joinPayload, true);
         client.publish(topicG2H(clean), joinPayload, false);
+        client.publish(topicG2H(clean), { type: 'guest_ping', guestId, t: Date.now() });
 
         heartbeatTimer = setInterval(() => {
           if (myToken !== sessionToken || !connected) return;
           if (client && client.isOpen()) {
-            client.publish(topicG2H(clean), { type: 'guest_ping', guestId });
+            client.publish(topicG2H(clean), { type: 'guest_ping', guestId, t: Date.now() });
           }
-        }, 3000);
+        }, 2000);
         return;
       }
     }
@@ -664,6 +734,12 @@ export function createOnlineManager(callbacks = {}) {
   function sendGuestInput(input) {
     if (role === 'guest' && connected && client && client.isOpen()) {
       client.publish(topicG2H(), { type: 'input', input });
+    }
+  }
+
+  function sendGuestHit(hit) {
+    if (role === 'guest' && connected && client && client.isOpen()) {
+      client.publish(topicG2H(), { type: 'guest_hit', hit });
     }
   }
 
@@ -696,15 +772,21 @@ export function createOnlineManager(callbacks = {}) {
   return {
     createRoom,
     joinRoom,
+    reconnectGuest: () => reconnectGuest(sessionToken, true),
+    handleVisibilityResume: onVisibilityChange,
     sendGuestChar,
     sendGuestInput,
+    sendGuestHit,
     sendMatchStart,
     sendHostLoadout,
     sendSnapshot,
     getInviteUrl,
+    getRtt() {
+      return { current: currentRttMs, history: rttHistory.slice() };
+    },
     cleanup,
     getState() {
-      return { role, roomCode, roomMode, brokerIdx, connected };
+      return { role, roomCode, roomMode, brokerIdx, connected, guestId };
     }
   };
 }
