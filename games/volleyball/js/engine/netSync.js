@@ -1,21 +1,3 @@
-import {
-  COURT_HALF_W,
-  GROUND_Y,
-  CEILING_Y,
-  NET_HALF_W,
-  PLAYER_R,
-  BALL_R,
-  HIT_COOLDOWN
-} from '../config.js';
-
-export const INTERP_DELAY_MS = 100;
-export const HIT_LAG_COMP_TOLERANCE = 1.5;
-export const MAX_BALL_FRAME_SNAP = 0.55;
-
-export function r2(v) {
-  return Math.round((Number(v) || 0) * 100) / 100;
-}
-
 export function packInputMask(inp) {
   if (!inp) return 0;
   return (inp.left ? 1 : 0) |
@@ -49,11 +31,11 @@ export function unpackInputMask(m) {
 }
 
 /**
- * Guest-side input encoder with monotonic edge counters (O1).
- * Ensures fast tap-and-release presses (jump, action, SPIKE) are never lost
+ * Client-side input encoder with monotonic press counters.
+ * Ensures fast tap-and-release presses (up, action, combo) are never dropped
  * even when multiple packets coalesce during network bursts.
  */
-export function createGuestInputSender() {
+export function createInputSender() {
   let prevUp = false;
   let prevAction = false;
   let prevCombo = false;
@@ -98,12 +80,14 @@ export function createGuestInputSender() {
   };
 }
 
+export const createGuestInputSender = createInputSender;
+
 /**
- * Host-side input decoder with monotonic press-counter pulse injection (O1).
+ * Authoritative server-side input decoder with monotonic press-counter pulse injection.
  * Replays every incremented counter as a distinct rising-edge tick even if
  * the held bitmask already returned to 0 before the packet arrived.
  */
-export function createHostInputReceiver() {
+export function createInputReceiver() {
   let heldMask = 0;
   let lastSeq = -1;
   let lastJ = 0;
@@ -209,154 +193,100 @@ export function createHostInputReceiver() {
   };
 }
 
-/**
- * Buffered 100ms interpolation for remote players on Guest (O2).
- * Avoids extrapolation jitter by interpolating smoothly between two authoritative
- * snapshots slightly in the past.
- */
-export function createRemotePlayerBuffer(delayMs = INTERP_DELAY_MS) {
-  const frames = [];
+export const createHostInputReceiver = createInputReceiver;
 
-  return {
-    clear() {
-      frames.length = 0;
-    },
-    push(nowMs, playersMap) {
-      frames.push({ ts: nowMs, players: playersMap });
-      if (frames.length > 24) {
-        frames.splice(0, frames.length - 24);
-      }
-    },
-    sample(nowMs, key) {
-      if (frames.length === 0) return null;
-      const targetTs = nowMs - delayMs;
-      if (targetTs <= frames[0].ts || frames.length === 1) {
-        return frames[0].players[key] || null;
-      }
-      const last = frames[frames.length - 1];
-      if (targetTs >= last.ts) {
-        return last.players[key] || null;
-      }
-      for (let i = 0; i < frames.length - 1; i++) {
-        const a = frames[i];
-        const b = frames[i + 1];
-        if (targetTs >= a.ts && targetTs <= b.ts) {
-          const pa = a.players[key];
-          const pb = b.players[key];
-          if (!pa || !pb) return pb || pa || null;
-          const span = Math.max(1, b.ts - a.ts);
-          const t = Math.max(0, Math.min(1, (targetTs - a.ts) / span));
-          return [
-            pa[0] + (pb[0] - pa[0]) * t,
-            pa[1] + (pb[1] - pa[1]) * t,
-            pa[2] + (pb[2] - pa[2]) * t,
-            pa[3] + (pb[3] - pa[3]) * t,
-            t < 0.5 ? pa[4] : pb[4],
-            pa[5] + (pb[5] - pa[5]) * t,
-            t < 0.5 ? pa[6] : pb[6]
-          ];
-        }
-      }
-      return last.players[key] || null;
-    }
-  };
+function syncPlayerState(localP, remoteP) {
+  if (!localP || !remoteP) return;
+  localP.x = Number(remoteP.x) || 0;
+  localP.y = Number(remoteP.y) || 0;
+  localP.vx = Number(remoteP.vx) || 0;
+  localP.vy = Number(remoteP.vy) || 0;
+  localP.onGround = Boolean(remoteP.onGround);
+  localP.diveTimer = Number(remoteP.diveTimer) || 0;
+  localP.diveDir = Number(remoteP.diveDir) || 0;
+  if (typeof remoteP.facing === 'number' && remoteP.facing !== 0) {
+    localP.facing = remoteP.facing;
+  }
 }
 
 /**
- * Smoothly nudges the Guest's predicted ball toward the Host's authoritative
- * snapshot without exceeding MAX_BALL_FRAME_SNAP in a single frame (except hardSnap).
+ * Pure client-side state mirror: applies authoritative Colyseus server state
+ * directly onto match.state without running any client ball/player physics.
  */
-export function reconcileBallSmooth(ball, snapBallArr, hardSnap, inLocalHitGrace = false) {
-  if (!ball || !Array.isArray(snapBallArr)) return 0;
-  const tx = snapBallArr[0];
-  const ty = snapBallArr[1];
-  const tvx = snapBallArr[2];
-  const tvy = snapBallArr[3];
-  const dist = Math.hypot(tx - ball.x, ty - ball.y);
+export function applyServerStateToMatch(matchState, serverState) {
+  if (!matchState || !serverState) return;
 
-  if (hardSnap) {
-    ball.x = tx;
-    ball.y = ty;
-    ball.vx = tvx;
-    ball.vy = tvy;
-    ball.rot = snapBallArr[4];
-    ball.isStrike = Boolean(snapBallArr[5]);
-    ball.comboFx = snapBallArr[6];
-    return dist;
+  if (serverState.mode) matchState.mode = serverState.mode;
+  if (serverState.difficulty) matchState.difficulty = serverState.difficulty;
+  if (typeof serverState.winScore === 'number' && serverState.winScore > 0) {
+    matchState.winScore = serverState.winScore;
+  }
+  if (serverState.rallyRule) matchState.rallyRule = serverState.rallyRule;
+  if (typeof serverState.continuousDuration === 'number' && serverState.continuousDuration > 0) {
+    matchState.continuousDuration = serverState.continuousDuration;
   }
 
-  // While waiting for Host to acknowledge our just-performed local hit,
-  // don't overwrite velocity with an older pre-hit snapshot.
-  if (inLocalHitGrace && dist < 2.2) {
-    return 0;
+  if (serverState.leftCharId) matchState.leftCharId = serverState.leftCharId;
+  if (serverState.left2CharId) matchState.left2CharId = serverState.left2CharId;
+  if (serverState.rightCharId) matchState.rightCharId = serverState.rightCharId;
+  if (serverState.right2CharId) matchState.right2CharId = serverState.right2CharId;
+  if (serverState.arenaId) matchState.arenaId = serverState.arenaId;
+  if (serverState.ballId) matchState.ballId = serverState.ballId;
+
+  if (serverState.phase) matchState.phase = serverState.phase;
+  matchState.paused = Boolean(serverState.paused);
+  matchState.matchTime = Number(serverState.matchTime) || 0;
+
+  matchState.scores.left = Number(serverState.scoreLeft) || 0;
+  matchState.scores.right = Number(serverState.scoreRight) || 0;
+  matchState.rallyCount = Number(serverState.rallyCount) || 0;
+  matchState.bestRally = Number(serverState.bestRally) || 0;
+  matchState.lastPointWinner = serverState.lastPointWinner || null;
+  matchState.serveSide = serverState.serveSide || 'left';
+  matchState.winner = serverState.winner || null;
+  matchState.winReason = serverState.winReason || null;
+
+  matchState.comboEnergy.left = Number(serverState.ceLeft) || 0;
+  matchState.comboEnergy.left2 = Number(serverState.ceLeft2) || 0;
+  matchState.comboEnergy.right = Number(serverState.ceRight) || 0;
+  matchState.comboEnergy.right2 = Number(serverState.ceRight2) || 0;
+
+  matchState.comboCharged.left = Number(serverState.ccLeft) || 0;
+  matchState.comboCharged.left2 = Number(serverState.ccLeft2) || 0;
+  matchState.comboCharged.right = Number(serverState.ccRight) || 0;
+  matchState.comboCharged.right2 = Number(serverState.ccRight2) || 0;
+
+  matchState.afk.left.timer = Number(serverState.afkLeftTimer) || 0;
+  matchState.afk.left.warned = Boolean(serverState.afkLeftWarned);
+  if (matchState.afk.left2) {
+    matchState.afk.left2.timer = Number(serverState.afkLeft2Timer) || 0;
+    matchState.afk.left2.warned = Boolean(serverState.afkLeft2Warned);
   }
+  matchState.afk.right.timer = Number(serverState.afkRightTimer) || 0;
+  matchState.afk.right.warned = Boolean(serverState.afkRightWarned);
 
-  let appliedSnap = 0;
-  if (dist > 1e-4) {
-    const desiredStep = dist * 0.42;
-    const clampedStep = Math.min(dist, MAX_BALL_FRAME_SNAP, Math.max(desiredStep, dist > 1.2 ? MAX_BALL_FRAME_SNAP : desiredStep));
-    const ratio = clampedStep / dist;
-    ball.x += (tx - ball.x) * ratio;
-    ball.y += (ty - ball.y) * ratio;
-    appliedSnap = clampedStep;
-  }
-
-  ball.vx = ball.vx * 0.35 + tvx * 0.65;
-  ball.vy = ball.vy * 0.35 + tvy * 0.65;
-  ball.rot = snapBallArr[4];
-  ball.isStrike = Boolean(snapBallArr[5]);
-  ball.comboFx = snapBallArr[6];
-  return appliedSnap;
-}
-
-/**
- * Host-side lag-compensated hit acceptance (O2).
- * Accepts a Guest-reported ball hit if the Host's ball is within HIT_LAG_COMP_TOLERANCE
- * of the reported hit position and the Guest's character is reasonably close.
- */
-export function tryAcceptGuestHit(matchState, guestHit, is2v2) {
-  if (!matchState || matchState.phase !== 'playing' || !guestHit) return null;
   const phys = matchState.phys;
-  const b = phys.ball;
-  const guestP = is2v2 ? phys.p1b : phys.p2;
-  if (!guestP || guestP.hitCooldown > 0) return null;
+  syncPlayerState(phys.p1, serverState.p1);
+  syncPlayerState(phys.p1b, serverState.p1b);
+  syncPlayerState(phys.p2, serverState.p2);
+  syncPlayerState(phys.p2b, serverState.p2b);
 
-  const hx = Number(guestHit.x);
-  const hy = Number(guestHit.y);
-  const hvx = Number(guestHit.vx);
-  const hvy = Number(guestHit.vy);
-  if (![hx, hy, hvx, hvy].every(Number.isFinite)) return null;
-
-  const ballDist = Math.hypot(b.x - hx, b.y - hy);
-  if (ballDist > HIT_LAG_COMP_TOLERANCE) return null;
-
-  const playerDist = Math.hypot(guestP.x - hx, guestP.y - hy);
-  if (playerDist > PLAYER_R + BALL_R + 2.0) return null;
-
-  // Clamp velocity to sane bounds
-  const spd = Math.hypot(hvx, hvy);
-  const maxSpd = 26;
-  const scale = spd > maxSpd ? maxSpd / spd : 1;
-
-  b.x = Math.max(-COURT_HALF_W + BALL_R, Math.min(COURT_HALF_W - BALL_R, b.x + (hx - b.x) * 0.45));
-  b.y = Math.max(GROUND_Y + BALL_R, Math.min(CEILING_Y - BALL_R, b.y + (hy - b.y) * 0.45));
-  b.vx = hvx * scale;
-  b.vy = hvy * scale;
-  b.isStrike = Boolean(guestHit.isStrike);
-  b.vrot = -b.vx * 1.5;
-  b.lastHitBy = guestP.id;
-  guestP.hitCooldown = HIT_COOLDOWN;
-  phys.deadBallTimer = 0;
-
-  return {
-    type: 'ball_hit',
-    playerId: guestP.id,
-    x: b.x,
-    y: b.y,
-    isStrike: b.isStrike,
-    strikeDir: guestHit.strikeDir || null,
-    validTouch: true,
-    speed: Math.hypot(b.vx, b.vy),
-    lagCompensated: true
-  };
+  if (serverState.ball && phys.ball) {
+    const rb = serverState.ball;
+    phys.ball.x = Number(rb.x) || 0;
+    phys.ball.y = Number(rb.y) || 0;
+    phys.ball.vx = Number(rb.vx) || 0;
+    phys.ball.vy = Number(rb.vy) || 0;
+    phys.ball.rot = Number(rb.rot) || 0;
+    phys.ball.isStrike = Boolean(rb.isStrike);
+    phys.ball.comboFx = rb.comboArchetype
+      ? {
+          archetype: rb.comboArchetype,
+          colorPrimary: rb.comboColorPrimary || '#fde047',
+          colorSecondary: rb.comboColorSecondary || '#f97316',
+          ownerSide: rb.comboOwnerSide || 'left',
+          age: Number(rb.comboAge) || 0
+        }
+      : null;
+  }
 }
