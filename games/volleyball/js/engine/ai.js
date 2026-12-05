@@ -210,8 +210,10 @@ export function createAiPairController(initialDifficulty = DEFAULT_AI_DIFFICULTY
     stepPair(phys, dt, { canCombo1 = false, canCombo2 = false } = {}) {
       const prof = AI_PROFILES[difficulty];
       const b = phys.ball;
-      const pBack = phys.p2;
-      const pFront = phys.p2b;
+      // Ai đang đứng xa lưới hơn thì giữ phía sau (tránh hai máy húc nhau)
+      const swapped = phys.p2.x < phys.p2b.x;
+      const pBack = swapped ? phys.p2b : phys.p2;
+      const pFront = swapped ? phys.p2 : phys.p2b;
       const minX = NET_HALF_W + PLAYER_R + 0.14;
       const maxX = COURT_HALF_W - PLAYER_R - 0.1;
       const clampX = (x) => Math.max(minX, Math.min(maxX, x));
@@ -240,8 +242,8 @@ export function createAiPairController(initialDifficulty = DEFAULT_AI_DIFFICULTY
       }
 
       return {
-        p2: buildBotInput(pBack, targetBack, b, prof, canCombo1),
-        p2b: buildBotInput(pFront, targetFront, b, prof, canCombo2)
+        p2: buildBotInput(phys.p2, swapped ? targetFront : targetBack, b, prof, canCombo1),
+        p2b: buildBotInput(phys.p2b, swapped ? targetBack : targetFront, b, prof, canCombo2)
       };
     }
   };
