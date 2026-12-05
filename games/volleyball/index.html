@@ -87,10 +87,21 @@
       <span class="touch-move-hint">◀ Chạm hoặc kéo trái / phải ▶</span>
     </div>
     <div class="touch-right">
-      <button class="t-btn t-jump" data-action="up" type="button">▲ NHẢY</button>
       <div class="touch-action-row">
-        <button class="t-btn t-combo" data-action="combo" id="btn-touch-combo" type="button" disabled>🔥<br>SPIKE</button>
-        <button class="t-btn t-action" data-action="action" type="button">⚡<br>ĐÁNH</button>
+        <button class="t-btn t-jump" id="btn-touch-jump" data-action="up" type="button" aria-label="Nhảy">
+          <span class="t-confirm-ring" aria-hidden="true"></span>
+          <span class="t-btn-icon">▲</span>
+          <span class="t-btn-label">NHẢY</span>
+        </button>
+        <button class="t-btn t-action" id="btn-touch-action" data-action="action" data-spike-ready="false" data-energy="0" type="button" aria-label="Đánh">
+          <span class="t-confirm-ring" aria-hidden="true"></span>
+          <span class="t-btn-icon" id="touch-action-icon">⚡</span>
+          <span class="t-btn-label" id="touch-action-label">ĐÁNH</span>
+          <span class="t-spike-meter" id="touch-spike-meter" aria-hidden="true">
+            <span class="t-spike-bar"><span class="t-spike-fill" id="touch-spike-fill"></span></span>
+            <span class="t-spike-count" id="touch-spike-count">0/10</span>
+          </span>
+        </button>
       </div>
     </div>
   </div>
@@ -313,14 +324,14 @@
           <div class="howto-icon">🦘</div>
           <div>
             <strong>Nhảy &amp; Đập bóng mạnh hơn</strong>
-            <p>Cảm ứng: Bấm <b>▲ NHẢY</b>, kết hợp bấm <b>⚡ ĐÁNH</b> hoặc <b>🔥 SPIKE</b> khi đang bay để tăng lực đập!<br>Bàn phím: <b>W / ▲</b> nhảy, <b>Space</b> đánh.</p>
+            <p>Cảm ứng: Bấm <b>▲ NHẢY</b>, rồi bấm <b>⚡ ĐÁNH</b> ngay trên không (hoặc trong 150ms sau khi nhảy) để đập mạnh!<br>Bàn phím: <b>W / ▲</b> nhảy, <b>Space</b> đánh.</p>
           </div>
         </div>
         <div class="howto-item">
           <div class="howto-icon">🔥</div>
           <div>
             <strong>Tuyệt chiêu SPIKE</strong>
-            <p>Chạm bóng để tích đủ <b>10 năng lượng</b>, sau đó bấm <b>🔥 SPIKE</b> (hoặc phím <b>Q</b>) để tung chiêu đặc biệt!</p>
+            <p>Chạm bóng để tích đủ <b>10 năng lượng</b> — nút <b>ĐÁNH</b> sẽ chuyển thành <b>🔥 SPIKE</b>; bấm trực tiếp nút đó (hoặc phím <b>Q / E</b>) để tung chiêu đặc biệt!</p>
           </div>
         </div>
       </div>

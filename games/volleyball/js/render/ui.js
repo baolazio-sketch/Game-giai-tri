@@ -3,6 +3,49 @@ import { CHARACTER_GROUPS, CHARACTERS, getCharacterById } from '../content/chara
 import { ARENAS, getArenaById } from '../content/arenas.js';
 import { BALLS, getBallById } from '../content/balls.js';
 
+export function syncActionButtonSpikeUi(btnEl, {
+  energy = 0,
+  maxEnergy = COMBO_MAX_ENERGY,
+  charged = false
+} = {}) {
+  const safeMax = Math.max(1, Number(maxEnergy) || COMBO_MAX_ENERGY);
+  const clamped = Math.max(0, Math.min(safeMax, Math.floor(Number(energy) || 0)));
+  const isReady = clamped >= safeMax || Boolean(charged);
+
+  if (!btnEl) {
+    return { isReady, energy: clamped };
+  }
+
+  const iconEl = btnEl.querySelector?.('#touch-action-icon') || btnEl.querySelector?.('.t-btn-icon');
+  const labelEl = btnEl.querySelector?.('#touch-action-label') || btnEl.querySelector?.('.t-btn-label');
+  const fillEl = btnEl.querySelector?.('#touch-spike-fill') || btnEl.querySelector?.('.t-spike-fill');
+  const countEl = btnEl.querySelector?.('#touch-spike-count') || btnEl.querySelector?.('.t-spike-count');
+
+  const nextIcon = isReady ? '🔥' : '⚡';
+  const nextLabel = isReady ? 'SPIKE' : 'ĐÁNH';
+  const nextCount = isReady ? `${safeMax}/${safeMax}` : `${clamped}/${safeMax}`;
+  const nextWidth = isReady ? '100%' : `${(clamped / safeMax) * 100}%`;
+  const nextAria = isReady ? 'SPIKE Tuyệt chiêu' : 'Đánh';
+
+  if (iconEl && iconEl.textContent !== nextIcon) iconEl.textContent = nextIcon;
+  if (labelEl && labelEl.textContent !== nextLabel) labelEl.textContent = nextLabel;
+  if (fillEl && fillEl.style && fillEl.style.width !== nextWidth) fillEl.style.width = nextWidth;
+  if (countEl && countEl.textContent !== nextCount) countEl.textContent = nextCount;
+
+  btnEl.classList?.toggle('spike-ready', isReady);
+  if (btnEl.dataset) {
+    btnEl.dataset.spikeReady = isReady ? 'true' : 'false';
+    btnEl.dataset.energy = String(clamped);
+  }
+  if (typeof btnEl.setAttribute === 'function') {
+    if (btnEl.getAttribute('aria-label') !== nextAria) {
+      btnEl.setAttribute('aria-label', nextAria);
+    }
+  }
+
+  return { isReady, energy: clamped };
+}
+
 export function createUiController(initialSettings, handlers) {
   const menuOverlay = document.getElementById('menu-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
@@ -23,7 +66,7 @@ export function createUiController(initialSettings, handlers) {
   const btnPracticeCombo = document.getElementById('btn-practice-combo');
   const btnTouchToggle = document.getElementById('btn-touch-toggle');
   const btnSound = document.getElementById('btn-sound');
-  const btnTouchCombo = document.getElementById('btn-touch-combo');
+  const btnTouchAction = document.getElementById('btn-touch-action');
   const chkSkipHowto = document.getElementById('chk-skip-howto');
   const btnHowtoGo = document.getElementById('btn-howto-go');
 
@@ -737,17 +780,16 @@ export function createUiController(initialSettings, handlers) {
       comboBarLeft.classList.toggle('ready', eLeft >= COMBO_MAX_ENERGY || chLeft);
       comboBarRight.classList.toggle('ready', eRightBar >= COMBO_MAX_ENERGY || chRightBar);
 
-      // Keep SPIKE touch button always visible; unlock & glow when local player reaches 10/10
+      // Merged ĐÁNH / SPIKE touch button: show SPIKE + glow at 10/10, regular ĐÁNH + charge meter otherwise
       const localEnergyKey = (p2pRole === 'guest') ? (is2v2 ? 'left2' : 'right') : 'left';
       const localEnergy = matchState.comboEnergy[localEnergyKey] || 0;
-      const localComboAvailable = localEnergy >= COMBO_MAX_ENERGY;
-      btnTouchCombo.disabled = !localComboAvailable;
-      btnTouchCombo.classList.toggle('locked', !localComboAvailable);
-      const nextSpikeHtml = localComboAvailable
-        ? '🔥<br>SPIKE'
-        : `🔥<br>SPIKE<br><small>${localEnergy}/${COMBO_MAX_ENERGY}</small>`;
-      if (btnTouchCombo.innerHTML !== nextSpikeHtml) {
-        btnTouchCombo.innerHTML = nextSpikeHtml;
+      const localCharged = (matchState.comboCharged[localEnergyKey] || 0) > 0;
+      if (btnTouchAction) {
+        syncActionButtonSpikeUi(btnTouchAction, {
+          energy: localEnergy,
+          maxEnergy: COMBO_MAX_ENERGY,
+          charged: localCharged
+        });
       }
 
       // AFK warning banner

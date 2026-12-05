@@ -13,38 +13,145 @@ const NEUTRAL = Object.freeze({
   combo: false
 });
 
-export function createInputManager({ touchRoot } = {}) {
+export const DEFAULT_INPUT_BUFFER_MS = 150;
+const DEFAULT_BUTTON_HIT_PADDING_PX = 12;
+const JUMP_BUTTON_HIT_PADDING_PX = 14;
+const CONFIRM_RING_DURATION_MS = 280;
+
+export function createInputManager({
+  touchRoot = null,
+  now = null,
+  bufferMs = DEFAULT_INPUT_BUFFER_MS,
+  win = typeof window !== 'undefined' ? window : null,
+  doc = typeof document !== 'undefined' ? document : null
+} = {}) {
+  const INPUT_BUFFER_MS = Math.max(0, Number(bufferMs) || DEFAULT_INPUT_BUFFER_MS);
+  const getNow = typeof now === 'function'
+    ? now
+    : () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
   const keysDown = new Set();
-  const activeTouches = new Map(); // pointerId -> actionKey (for buttons)
-  const moveZones = new Map(); // pointerId -> { startX, startY, dir: -1|0|1, swipeUp: boolean }
+
+  // Independent per-control pointer tracking (multi-touch safe: NHẢY, ĐÁNH, Move never block each other)
+  const jumpPointers = new Set();
+  const actionPointers = new Set();
+  const moveZones = new Map(); // pointerId -> { originX, baseR, maxTravel, anchoredCenter, knobX, knobY, dir, swipeUp }
+
   let locked = false;
+
+  // Latch state: guarantees 1 press = 1 command (never repeats while held until released & pressed again)
+  let jumpLatched = false;
+  let actionLatched = false;
+
+  // 150ms command buffers + jump-spike combo state
+  let jumpPressAt = -Infinity;
+  let jumpBufferUntil = -Infinity;
+  let jumpArmed = false;
+  let jumpPulsePending = false;
+  let jumpDeliveredOnGround = false;
+
+  let actionPressAt = -Infinity;
+  let actionBufferUntil = -Infinity;
+  let actionPulsePending = false;
+  let actionConsumed = false;
+  let actionTriggeredCombo = false;
+  let comboBufferUntil = -Infinity;
+  let actionWasJumpSpike = false;
+  let pendingJumpSpikeEdge = false;
+
+  let jumpCount = 0;
+  let actionCount = 0;
+  let jumpSpikeCount = 0;
+  let comboActivationCount = 0;
+  let airStrikeCount = 0;
+  let airComboCount = 0;
+
+  let matchContext = {
+    onGround: true,
+    inAir: false,
+    spikeReady: false,
+    energy: 0
+  };
+
+  const confirmTimers = new Map();
 
   const movePadEl = touchRoot ? touchRoot.querySelector('#touch-move-zone') : null;
   const joyBaseEl = touchRoot ? touchRoot.querySelector('#touch-joy-base') : null;
   const moveKnobEl = touchRoot ? touchRoot.querySelector('#touch-move-knob') : null;
+  const jumpBtnEl = touchRoot
+    ? (touchRoot.querySelector('#btn-touch-jump') || touchRoot.querySelector('[data-action="up"]'))
+    : null;
+  const actionBtnEl = touchRoot
+    ? (touchRoot.querySelector('#btn-touch-action') || touchRoot.querySelector('[data-action="action"]'))
+    : null;
+
+  function clearConfirmTimers() {
+    for (const timer of confirmTimers.values()) {
+      clearTimeout(timer);
+    }
+    confirmTimers.clear();
+    if (jumpBtnEl) jumpBtnEl.classList?.remove('confirm-pulse');
+    if (actionBtnEl) actionBtnEl.classList?.remove('confirm-pulse');
+  }
+
+  function triggerConfirmRing(btn) {
+    if (!btn || !btn.classList) return;
+    const prev = confirmTimers.get(btn);
+    if (prev) clearTimeout(prev);
+    btn.classList.remove('confirm-pulse');
+    if (typeof btn.offsetWidth === 'number') {
+      void btn.offsetWidth;
+    }
+    btn.classList.add('confirm-pulse');
+    const id = setTimeout(() => {
+      confirmTimers.delete(btn);
+      btn.classList.remove('confirm-pulse');
+    }, CONFIRM_RING_DURATION_MS);
+    confirmTimers.set(btn, id);
+  }
+
+  function isSpikeReady() {
+    if (matchContext.spikeReady) return true;
+    if (actionBtnEl && actionBtnEl.dataset && actionBtnEl.dataset.spikeReady === 'true') {
+      return true;
+    }
+    return Boolean(actionBtnEl && actionBtnEl.classList && actionBtnEl.classList.contains('spike-ready'));
+  }
 
   function pruneStaleButtonTouches() {
     if (!touchRoot) return;
-    const touchActive = touchRoot.classList.contains('active');
-    for (const [pointerId, action] of activeTouches.entries()) {
-      if (!touchActive) {
-        activeTouches.delete(pointerId);
-        continue;
+    const touchActive = touchRoot.classList ? touchRoot.classList.contains('active') : true;
+    if (!touchActive) {
+      if (jumpPointers.size > 0) {
+        jumpPointers.clear();
+        jumpLatched = false;
       }
-      const btn = touchRoot.querySelector(`[data-action="${action}"]`);
-      if (!btn || btn.disabled || btn.classList.contains('locked')) {
-        activeTouches.delete(pointerId);
+      if (actionPointers.size > 0) {
+        actionPointers.clear();
+        actionLatched = false;
       }
+      return;
+    }
+    if (jumpBtnEl && jumpBtnEl.disabled && jumpPointers.size > 0) {
+      jumpPointers.clear();
+      jumpLatched = false;
+    }
+    if (actionBtnEl && actionBtnEl.disabled && actionPointers.size > 0) {
+      actionPointers.clear();
+      actionLatched = false;
     }
   }
 
   function syncTouchVisuals() {
     if (!touchRoot) return;
     pruneStaleButtonTouches();
-    const pressedKeys = new Set(activeTouches.values());
-    touchRoot.querySelectorAll('[data-action]').forEach((btn) => {
-      btn.classList.toggle('pressed', pressedKeys.has(btn.dataset.action));
-    });
+
+    if (jumpBtnEl && jumpBtnEl.classList) {
+      jumpBtnEl.classList.toggle('pressed', jumpPointers.size > 0);
+    }
+    if (actionBtnEl && actionBtnEl.classList) {
+      actionBtnEl.classList.toggle('pressed', actionPointers.size > 0);
+    }
 
     if (moveKnobEl && movePadEl) {
       let activeZone = null;
@@ -74,15 +181,37 @@ export function createInputManager({ touchRoot } = {}) {
     }
   }
 
+  function resetCommandBuffers() {
+    jumpLatched = false;
+    actionLatched = false;
+    jumpPressAt = -Infinity;
+    jumpBufferUntil = -Infinity;
+    jumpArmed = false;
+    jumpPulsePending = false;
+    jumpDeliveredOnGround = false;
+
+    actionPressAt = -Infinity;
+    actionBufferUntil = -Infinity;
+    actionPulsePending = false;
+    actionConsumed = false;
+    actionTriggeredCombo = false;
+    comboBufferUntil = -Infinity;
+    actionWasJumpSpike = false;
+    pendingJumpSpikeEdge = false;
+  }
+
   function clearAll() {
     keysDown.clear();
-    activeTouches.clear();
+    jumpPointers.clear();
+    actionPointers.clear();
     moveZones.clear();
+    resetCommandBuffers();
+    clearConfirmTimers();
     syncTouchVisuals();
   }
 
   function onKeyDown(e) {
-    if (GAME_KEYS.has(e.code) && !locked) {
+    if (GAME_KEYS.has(e.code) && !locked && typeof e.preventDefault === 'function') {
       e.preventDefault();
     }
     if (locked) return;
@@ -101,7 +230,10 @@ export function createInputManager({ touchRoot } = {}) {
 
   function updateMoveZone(pointerId, clientX, clientY, isStart) {
     if (!movePadEl) return;
-    const baseRect = (joyBaseEl || movePadEl).getBoundingClientRect();
+    const targetEl = joyBaseEl || movePadEl;
+    const baseRect = typeof targetEl.getBoundingClientRect === 'function'
+      ? targetEl.getBoundingClientRect()
+      : { left: 0, top: 0, width: 120, height: 96 };
     const baseCx = baseRect.left + baseRect.width / 2;
     const baseCy = baseRect.top + baseRect.height / 2;
     const baseR = Math.max(44, baseRect.width / 2);
@@ -137,20 +269,117 @@ export function createInputManager({ touchRoot } = {}) {
     }
   }
 
+  function findButtonByExpandedHitArea(clientX, clientY) {
+    if (!touchRoot || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null;
+    const buttons = touchRoot.querySelectorAll('[data-action]');
+    let bestBtn = null;
+    let bestDist = Infinity;
+
+    buttons.forEach((btn) => {
+      if (!btn || btn.disabled || typeof btn.getBoundingClientRect !== 'function') return;
+      const rect = btn.getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) return;
+      const action = btn.dataset?.action;
+      const pad = action === 'up' ? JUMP_BUTTON_HIT_PADDING_PX : DEFAULT_BUTTON_HIT_PADDING_PX;
+      if (
+        clientX >= rect.left - pad &&
+        clientX <= rect.right + pad &&
+        clientY >= rect.top - pad &&
+        clientY <= rect.bottom + pad
+      ) {
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dist = Math.hypot(clientX - cx, clientY - cy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestBtn = btn;
+        }
+      }
+    });
+
+    return bestBtn;
+  }
+
+  function handleJumpPress(pointerId, btn) {
+    jumpPointers.add(pointerId);
+    if (!jumpLatched) {
+      jumpLatched = true;
+      const t = getNow();
+      jumpPressAt = t;
+      jumpBufferUntil = t + INPUT_BUFFER_MS;
+      jumpArmed = true;
+      jumpPulsePending = true;
+      jumpDeliveredOnGround = false;
+      pendingJumpSpikeEdge = false;
+      jumpCount += 1;
+      triggerConfirmRing(btn || jumpBtnEl);
+    }
+    syncTouchVisuals();
+  }
+
+  function handleActionPress(pointerId, btn) {
+    actionPointers.add(pointerId);
+    if (!actionLatched) {
+      actionLatched = true;
+      const t = getNow();
+      actionPressAt = t;
+      actionBufferUntil = t + INPUT_BUFFER_MS;
+      actionPulsePending = true;
+      actionConsumed = false;
+      actionCount += 1;
+
+      const isJumpSpike = (t - jumpPressAt) >= 0 && (t - jumpPressAt) <= INPUT_BUFFER_MS;
+      actionWasJumpSpike = isJumpSpike;
+      if (isJumpSpike) {
+        jumpSpikeCount += 1;
+        pendingJumpSpikeEdge = true;
+      }
+
+      const isAir = Boolean(matchContext.inAir || !matchContext.onGround || isJumpSpike);
+      if (isAir) {
+        airStrikeCount += 1;
+      }
+
+      const spikeNow = isSpikeReady();
+      actionTriggeredCombo = spikeNow;
+      if (spikeNow) {
+        comboBufferUntil = t + INPUT_BUFFER_MS;
+        comboActivationCount += 1;
+        if (isAir) {
+          airComboCount += 1;
+        }
+      } else {
+        comboBufferUntil = -Infinity;
+      }
+
+      triggerConfirmRing(btn || actionBtnEl);
+    }
+    syncTouchVisuals();
+  }
+
   function onPointerDown(e) {
-    const btn = (e.target && typeof e.target.closest === 'function')
+    if (locked) return;
+
+    const directBtn = (e.target && typeof e.target.closest === 'function')
       ? e.target.closest('[data-action]')
       : null;
-    if (btn && !btn.disabled) {
-      e.preventDefault();
-      if (locked) return;
-      activeTouches.set(e.pointerId, btn.dataset.action);
-      syncTouchVisuals();
-      return;
+    const hitBtn = (directBtn && !directBtn.disabled)
+      ? directBtn
+      : findButtonByExpandedHitArea(e.clientX, e.clientY);
+
+    if (hitBtn && !hitBtn.disabled) {
+      const act = hitBtn.dataset?.action;
+      if (act === 'up') {
+        handleJumpPress(e.pointerId, hitBtn);
+        return;
+      }
+      if (act === 'action') {
+        handleActionPress(e.pointerId, hitBtn);
+        return;
+      }
     }
-    if (movePadEl && (e.target === movePadEl || movePadEl.contains(e.target))) {
-      e.preventDefault();
-      if (locked) return;
+
+    if (movePadEl && (e.target === movePadEl || movePadEl.contains?.(e.target))) {
       try {
         movePadEl.setPointerCapture?.(e.pointerId);
       } catch (_) {}
@@ -163,80 +392,123 @@ export function createInputManager({ touchRoot } = {}) {
     if (moveZones.has(e.pointerId)) {
       updateMoveZone(e.pointerId, e.clientX, e.clientY, false);
       syncTouchVisuals();
-      return;
     }
-    if (!activeTouches.has(e.pointerId)) return;
-    const hit = document.elementFromPoint(e.clientX, e.clientY);
-    const btn = hit ? hit.closest('[data-action]') : null;
-    if (!btn || btn.disabled) {
-      activeTouches.delete(e.pointerId);
-      syncTouchVisuals();
-    } else {
-      const nextAct = btn.dataset.action;
-      if (activeTouches.get(e.pointerId) !== nextAct) {
-        activeTouches.set(e.pointerId, nextAct);
-        syncTouchVisuals();
-      }
-    }
+    // Never steal or cancel active button pointers on pointermove (multi-touch & expanded hit tolerance)
   }
 
   function releasePointer(e) {
+    const pid = e.pointerId;
     let changed = false;
-    if (activeTouches.delete(e.pointerId)) changed = true;
-    if (moveZones.delete(e.pointerId)) changed = true;
+
+    if (jumpPointers.delete(pid)) {
+      changed = true;
+      if (jumpPointers.size === 0) {
+        jumpLatched = false;
+      }
+    }
+    if (actionPointers.delete(pid)) {
+      changed = true;
+      if (actionPointers.size === 0) {
+        actionLatched = false;
+      }
+    }
+    if (moveZones.delete(pid)) {
+      changed = true;
+    }
+
+    if (changed) syncTouchVisuals();
+  }
+
+  function onPointerCancel(e) {
+    const pid = e.pointerId;
+    let changed = false;
+
+    if (jumpPointers.delete(pid)) {
+      changed = true;
+      if (jumpPointers.size === 0) {
+        jumpLatched = false;
+        jumpArmed = false;
+        jumpPulsePending = false;
+        jumpDeliveredOnGround = false;
+        jumpBufferUntil = -Infinity;
+      }
+    }
+    if (actionPointers.delete(pid)) {
+      changed = true;
+      if (actionPointers.size === 0) {
+        actionLatched = false;
+        actionPulsePending = false;
+        actionBufferUntil = -Infinity;
+        comboBufferUntil = -Infinity;
+        actionConsumed = false;
+        actionTriggeredCombo = false;
+        actionWasJumpSpike = false;
+        pendingJumpSpikeEdge = false;
+      }
+    }
+    if (moveZones.delete(pid)) {
+      changed = true;
+    }
+
     if (changed) syncTouchVisuals();
   }
 
   function onTouchEndOrCancel(e) {
     if (!e.touches || e.touches.length === 0) {
-      if (activeTouches.size > 0 || moveZones.size > 0) {
-        activeTouches.clear();
+      if (e.type === 'touchcancel') {
+        if (jumpPointers.size > 0 || actionPointers.size > 0 || moveZones.size > 0) {
+          jumpPointers.clear();
+          actionPointers.clear();
+          moveZones.clear();
+          resetCommandBuffers();
+          syncTouchVisuals();
+        }
+      } else if (jumpPointers.size > 0 || actionPointers.size > 0 || moveZones.size > 0) {
+        jumpPointers.clear();
+        actionPointers.clear();
         moveZones.clear();
+        jumpLatched = false;
+        actionLatched = false;
         syncTouchVisuals();
       }
     }
   }
 
   function onContextMenu(e) {
-    e.preventDefault();
-  }
-
-  function onTouchPreventGesture(e) {
-    if (e.cancelable) e.preventDefault();
+    if (typeof e.preventDefault === 'function') e.preventDefault();
   }
 
   function onVisibilityChange() {
-    if (document.hidden) clearAll();
+    if (doc && doc.hidden) clearAll();
   }
 
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', clearAll);
-  window.addEventListener('pagehide', clearAll);
-  window.addEventListener('orientationchange', clearAll);
-  document.addEventListener('visibilitychange', onVisibilityChange);
+  if (win) {
+    win.addEventListener('keydown', onKeyDown);
+    win.addEventListener('keyup', onKeyUp);
+    win.addEventListener('blur', clearAll);
+    win.addEventListener('pagehide', clearAll);
+    win.addEventListener('orientationchange', clearAll);
+  }
+  if (doc) {
+    doc.addEventListener('visibilitychange', onVisibilityChange);
+  }
 
   if (touchRoot) {
+    // Do NOT attach touchstart/touchmove preventDefault listeners (prevents dropped events on iOS Safari);
+    // CSS touch-action: none suppresses browser scroll/zoom natively.
     touchRoot.addEventListener('pointerdown', onPointerDown);
     touchRoot.addEventListener('pointermove', onPointerMove);
     touchRoot.addEventListener('pointerup', releasePointer);
-    touchRoot.addEventListener('pointercancel', releasePointer);
+    touchRoot.addEventListener('pointercancel', onPointerCancel);
     touchRoot.addEventListener('lostpointercapture', releasePointer);
     touchRoot.addEventListener('contextmenu', onContextMenu);
-    touchRoot.addEventListener('touchstart', onTouchPreventGesture, { passive: false });
-    touchRoot.addEventListener('touchmove', onTouchPreventGesture, { passive: false });
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', releasePointer);
-    window.addEventListener('pointercancel', releasePointer);
-    window.addEventListener('touchend', onTouchEndOrCancel, { passive: true });
-    window.addEventListener('touchcancel', onTouchEndOrCancel, { passive: true });
-  }
-
-  function hasTouch(action) {
-    for (const v of activeTouches.values()) {
-      if (v === action) return true;
+    if (win) {
+      win.addEventListener('pointermove', onPointerMove);
+      win.addEventListener('pointerup', releasePointer);
+      win.addEventListener('pointercancel', onPointerCancel);
+      win.addEventListener('touchend', onTouchEndOrCancel, { passive: true });
+      win.addEventListener('touchcancel', onTouchEndOrCancel, { passive: true });
     }
-    return false;
   }
 
   function getZoneMove() {
@@ -256,6 +528,18 @@ export function createInputManager({ touchRoot } = {}) {
       locked = Boolean(nextLocked);
       if (locked) clearAll();
     },
+    setMatchContext(ctx = {}) {
+      if (!ctx || typeof ctx !== 'object') return;
+      if ('onGround' in ctx) matchContext.onGround = Boolean(ctx.onGround);
+      if ('inAir' in ctx) matchContext.inAir = Boolean(ctx.inAir);
+      if ('spikeReady' in ctx) matchContext.spikeReady = Boolean(ctx.spikeReady);
+      if ('energy' in ctx) matchContext.energy = Number(ctx.energy) || 0;
+    },
+    notifyActionConsumed() {
+      actionConsumed = true;
+      actionBufferUntil = -Infinity;
+      comboBufferUntil = -Infinity;
+    },
     clearAll,
     applyTouchLayout({ handedness = 'right', scale = 1.0, opacity = 0.85 } = {}) {
       if (!touchRoot) return;
@@ -263,23 +547,83 @@ export function createInputManager({ touchRoot } = {}) {
       touchRoot.style.setProperty('--touch-scale', String(scale));
       touchRoot.style.setProperty('--touch-opacity', String(opacity));
     },
+    getCommandState() {
+      return {
+        jumpCount,
+        actionCount,
+        jumpSpikeCount,
+        comboActivationCount,
+        airStrikeCount,
+        airComboCount,
+        jumpPointersCount: jumpPointers.size,
+        actionPointersCount: actionPointers.size,
+        moveZonesCount: moveZones.size,
+        jumpLatched,
+        actionLatched
+      };
+    },
     readInputs(mode = 'practice') {
       if (locked) {
-        return { p1: { ...NEUTRAL }, p2: { ...NEUTRAL } };
+        return {
+          p1: { ...NEUTRAL },
+          p2: { ...NEUTRAL },
+          meta: {
+            jumpTriggered: false,
+            actionTriggered: false,
+            jumpSpike: false,
+            spikeActivated: false,
+            airStrike: false,
+            jumpCount,
+            actionCount,
+            jumpSpikeCount,
+            comboActivationCount,
+            airStrikeCount,
+            airComboCount
+          }
+        };
       }
 
-      if (activeTouches.size > 0) {
+      if (jumpPointers.size > 0 || actionPointers.size > 0) {
         pruneStaleButtonTouches();
       }
+
+      const t = getNow();
+      let touchUp = false;
+      const jumpTriggered = jumpPulsePending;
+
+      if (jumpPulsePending) {
+        touchUp = true;
+        jumpPulsePending = false;
+        if (matchContext.onGround) {
+          jumpDeliveredOnGround = true;
+          jumpArmed = false;
+        }
+      } else if (jumpArmed && t <= jumpBufferUntil && matchContext.onGround && !jumpDeliveredOnGround) {
+        // Delayed landing execution inside the 150ms NHẢY input buffer
+        touchUp = true;
+        jumpDeliveredOnGround = true;
+        jumpArmed = false;
+      } else if (t > jumpBufferUntil) {
+        jumpArmed = false;
+      }
+
+      const actionTriggered = actionPulsePending;
+      actionPulsePending = false;
+      const touchAction = !actionConsumed && t <= actionBufferUntil;
+      const touchCombo = actionTriggeredCombo && !actionConsumed && t <= comboBufferUntil;
+
+      const jumpSpike = pendingJumpSpikeEdge || (touchAction && actionWasJumpSpike);
+      pendingJumpSpikeEdge = false;
+
       const zone = getZoneMove();
       const singlePlayer = mode !== 'pvp';
       const p1 = {
-        left: keysDown.has('KeyA') || (singlePlayer && keysDown.has('ArrowLeft')) || zone.left || hasTouch('left'),
-        right: keysDown.has('KeyD') || (singlePlayer && keysDown.has('ArrowRight')) || zone.right || hasTouch('right'),
-        up: keysDown.has('KeyW') || (singlePlayer && keysDown.has('ArrowUp')) || zone.up || hasTouch('up'),
-        down: keysDown.has('KeyS') || (singlePlayer && keysDown.has('ArrowDown')) || hasTouch('down'),
-        action: keysDown.has('Space') || keysDown.has('KeyF') || keysDown.has('KeyZ') || hasTouch('action'),
-        combo: keysDown.has('KeyQ') || keysDown.has('KeyE') || keysDown.has('ShiftLeft') || hasTouch('combo')
+        left: keysDown.has('KeyA') || (singlePlayer && keysDown.has('ArrowLeft')) || zone.left,
+        right: keysDown.has('KeyD') || (singlePlayer && keysDown.has('ArrowRight')) || zone.right,
+        up: keysDown.has('KeyW') || (singlePlayer && keysDown.has('ArrowUp')) || zone.up || touchUp,
+        down: keysDown.has('KeyS') || (singlePlayer && keysDown.has('ArrowDown')),
+        action: keysDown.has('Space') || keysDown.has('KeyF') || keysDown.has('KeyZ') || touchAction,
+        combo: keysDown.has('KeyQ') || keysDown.has('KeyE') || keysDown.has('ShiftLeft') || touchCombo
       };
 
       const p2 = mode === 'pvp'
@@ -293,30 +637,50 @@ export function createInputManager({ touchRoot } = {}) {
           }
         : { ...NEUTRAL };
 
-      return { p1, p2 };
+      return {
+        p1,
+        p2,
+        meta: {
+          jumpTriggered,
+          actionTriggered,
+          jumpSpike,
+          spikeActivated: actionTriggered && actionTriggeredCombo,
+          airStrike: actionTriggered && Boolean(matchContext.inAir || !matchContext.onGround || actionWasJumpSpike),
+          jumpCount,
+          actionCount,
+          jumpSpikeCount,
+          comboActivationCount,
+          airStrikeCount,
+          airComboCount
+        }
+      };
     },
     dispose() {
       clearAll();
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', clearAll);
-      window.removeEventListener('pagehide', clearAll);
-      window.removeEventListener('orientationchange', clearAll);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (win) {
+        win.removeEventListener('keydown', onKeyDown);
+        win.removeEventListener('keyup', onKeyUp);
+        win.removeEventListener('blur', clearAll);
+        win.removeEventListener('pagehide', clearAll);
+        win.removeEventListener('orientationchange', clearAll);
+      }
+      if (doc) {
+        doc.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       if (touchRoot) {
         touchRoot.removeEventListener('pointerdown', onPointerDown);
         touchRoot.removeEventListener('pointermove', onPointerMove);
         touchRoot.removeEventListener('pointerup', releasePointer);
-        touchRoot.removeEventListener('pointercancel', releasePointer);
+        touchRoot.removeEventListener('pointercancel', onPointerCancel);
         touchRoot.removeEventListener('lostpointercapture', releasePointer);
         touchRoot.removeEventListener('contextmenu', onContextMenu);
-        touchRoot.removeEventListener('touchstart', onTouchPreventGesture);
-        touchRoot.removeEventListener('touchmove', onTouchPreventGesture);
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', releasePointer);
-        window.removeEventListener('pointercancel', releasePointer);
-        window.removeEventListener('touchend', onTouchEndOrCancel);
-        window.removeEventListener('touchcancel', onTouchEndOrCancel);
+        if (win) {
+          win.removeEventListener('pointermove', onPointerMove);
+          win.removeEventListener('pointerup', releasePointer);
+          win.removeEventListener('pointercancel', onPointerCancel);
+          win.removeEventListener('touchend', onTouchEndOrCancel);
+          win.removeEventListener('touchcancel', onTouchEndOrCancel);
+        }
       }
     }
   };

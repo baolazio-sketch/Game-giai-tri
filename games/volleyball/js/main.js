@@ -10,7 +10,8 @@ import {
   BALL_GRAVITY,
   PLAYER_MAX_SPEED,
   PLAYER_GRAVITY,
-  JUMP_VELOCITY
+  JUMP_VELOCITY,
+  COMBO_MAX_ENERGY
 } from './config.js';
 import { ARENAS, getArenaById } from './content/arenas.js';
 import { createGameLoop } from './engine/loop.js';
@@ -617,9 +618,22 @@ loop = createGameLoop({
   onFixedStep(dt) {
     const net = online.getState();
     const isOnlineMatch = match.state.mode === 'p2p' || match.state.mode === 'p2p2v2';
+    const phys = match.state.phys;
+    const isGuestRole = isOnlineMatch && net.role === 'guest';
+    const is2v2 = match.state.mode === 'p2p2v2';
+    const localP = isGuestRole ? (is2v2 ? phys.p1b : phys.p2) : phys.p1;
+    const localEnergyKey = isGuestRole ? (is2v2 ? 'left2' : 'right') : 'left';
+    const localEnergy = (match.state.comboEnergy && match.state.comboEnergy[localEnergyKey]) || 0;
+
+    input.setMatchContext({
+      onGround: Boolean(localP && localP.onGround),
+      inAir: Boolean(localP && !localP.onGround),
+      spikeReady: localEnergy >= COMBO_MAX_ENERGY,
+      energy: localEnergy
+    });
 
     // Guest: run smooth 120Hz local prediction + send compact input bitmask ONLY on change (or 10Hz keepalive)
-    if (isOnlineMatch && net.role === 'guest') {
+    if (isGuestRole) {
       const { p1 } = input.readInputs('ai');
       stepGuestPrediction(match.state, p1, dt);
       guestHudAcc += dt;
@@ -640,6 +654,9 @@ loop = createGameLoop({
     hudSyncAcc += dt;
 
     if (events.length > 0) {
+      if (localP && events.some((ev) => (ev.type === 'ball_hit' || ev.type === 'combo_hit') && ev.playerId === localP.id)) {
+        input.notifyActionConsumed();
+      }
       sceneRenderer.handleEvents(events);
       audio.handleEvents(events);
       if (isOnlineMatch && net.role === 'host') {
