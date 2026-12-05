@@ -1,4 +1,4 @@
-# CHANGELOG — Kho Game Giải Trí (Arcade Hub)
+# CHANGELOG — Tạp Hóa Game Linh Tinh (Arcade Hub)
 
 Tài liệu ghi nhận lịch sử thay đổi theo từng giai đoạn phát triển.
 
