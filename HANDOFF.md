@@ -32,4 +32,4 @@
 4. Hỏi chủ dự án về UI.
 
 ## Kiểm tra trước khi đẩy code
-`cd server && npm ci`, rồi trong `games/volleyball` chạy từng file `node tests/*.test.mjs` (lần gần nhất: đạt hết). `physics.js`, `ai.js` dùng chung với server: sửa thì đưa lên cả hai nhánh.
+`cd server && npm ci`, rồi trong `games/volleyball` chạy từng file `node tests/*.test.mjs` (lần gần nhất: đạt hết). `physics.js`, `ai.js` dùng chung với server: sửa thì đưa lên cả hai nhánh. Nếu chỉ đổi trong `games/`, Render có vẻ không tự deploy: đổi một dòng trong `server/` trên `colyseus-server` (hoặc Manual Deploy), rồi thử lại trên bản thật.
