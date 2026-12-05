@@ -71,8 +71,32 @@ function getLocalOnlinePlayer(s, role) {
   return s.phys.p1;
 }
 
+// Ô hiển thị ping (độ trễ khứ hồi tới máy chủ)
+const pingBadge = document.createElement('div');
+pingBadge.style.cssText = 'position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom));transform:translateX(-50%);' +
+  'z-index:9999;padding:2px 8px;border-radius:10px;background:rgba(0,0,0,.6);font:600 12px system-ui,sans-serif;' +
+  'pointer-events:none;white-space:nowrap;display:none';
+document.body.appendChild(pingBadge);
+const pingSamples = [];
+
+function showPing(rtt) {
+  pingSamples.push(rtt);
+  if (pingSamples.length > 15) pingSamples.shift(); // khoảng 30 giây gần nhất
+  const worst = Math.max(...pingSamples);
+  pingBadge.textContent = `📶 ${rtt} ms · cao nhất ${worst} ms`;
+  pingBadge.style.color = rtt < 100 ? '#4ade80' : rtt < 180 ? '#facc15' : '#f87171';
+  pingBadge.style.display = 'block';
+}
+
+function hidePing() {
+  pingSamples.length = 0;
+  pingBadge.style.display = 'none';
+}
+
 const online = createOnlineManager({
+  onPing: showPing,
   onStatus(text, meta) {
+    if (!meta.role) hidePing();
     if (ui) ui.setP2pStatus(text, meta);
   },
   onServerState(serverState) {
@@ -250,6 +274,7 @@ ui = createUiController(initialSettings, {
 
     if (online.getState().roomCode) {
       online.cleanup();
+      hidePing();
     }
 
     match.startMatch({ ...cfg, arenaId: concreteArenaId });
