@@ -241,6 +241,51 @@ function updatePlayer(p, input, dt, events) {
   }
 }
 
+// 2vs2: hai đồng đội không được đè lên nhau, chạm vào thì nảy ra
+function clampPlayerToCourt(p) {
+  const minX = p.side === -1 ? -COURT_HALF_W + PLAYER_R : NET_HALF_W + PLAYER_R + 0.04;
+  const maxX = p.side === -1 ? -NET_HALF_W - PLAYER_R - 0.04 : COURT_HALF_W - PLAYER_R;
+  p.x = clamp(p.x, minX, maxX);
+  p.y = Math.max(p.y, GROUND_Y + PLAYER_R);
+}
+
+function resolveTeammateCollision(a, c) {
+  const minDist = PLAYER_R * 2;
+  const dist = Math.hypot(c.x - a.x, c.y - a.y);
+  if (dist >= minDist) return;
+  const nx = dist > 1e-5 ? (c.x - a.x) / dist : 1;
+  const ny = dist > 1e-5 ? (c.y - a.y) / dist : 0;
+
+  const push = (p, dir, amount) => {
+    p.x += nx * dir * amount;
+    p.y += ny * dir * amount;
+    clampPlayerToCourt(p);
+  };
+  const overlap = () => minDist - Math.hypot(c.x - a.x, c.y - a.y);
+  push(a, -1, (minDist - dist) / 2);
+  push(c, 1, (minDist - dist) / 2);
+  // Một người bị chặn bởi tường/sàn/lưới thì đẩy người còn lại
+  if (overlap() > 1e-4) push(c, 1, overlap());
+  if (overlap() > 1e-4) push(a, -1, overlap());
+
+  const closing = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
+  if (closing < 0) {
+    const impulse = -closing * 0.8;
+    a.vx -= impulse * nx;
+    a.vy -= impulse * ny;
+    c.vx += impulse * nx;
+    c.vy += impulse * ny;
+  }
+  // Rơi trúng đầu đồng đội thì nảy lên
+  if (Math.abs(ny) > 0.6) {
+    const top = ny > 0 ? c : a;
+    const bottom = ny > 0 ? a : c;
+    top.vy = Math.max(top.vy, 4.5);
+    top.onGround = false;
+    if (bottom.onGround) bottom.vy = 0;
+  }
+}
+
 function clampBallSpeed(b) {
   const speed = Math.hypot(b.vx, b.vy);
   if (speed > BALL_MAX_SPEED) {
@@ -622,6 +667,8 @@ export function stepPhysics(phys, rawP1Input, rawP2Input, dt, options = {}) {
   if (is2v2) {
     updatePlayer(phys.p1b, p1bInput, dt, events);
     updatePlayer(phys.p2b, p2bInput, dt, events);
+    resolveTeammateCollision(phys.p1, phys.p1b);
+    resolveTeammateCollision(phys.p2, phys.p2b);
   }
 
   if (freezeBall) {
