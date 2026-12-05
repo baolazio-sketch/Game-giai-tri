@@ -1,3 +1,4 @@
+// Render có thể chỉ tự deploy khi server/ đổi: 2026-12-06 nạp lại physics.js và ai.js
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import express from 'express';
