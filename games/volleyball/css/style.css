@@ -1522,3 +1522,12 @@ canvas#gl {
   .touch-action-row { gap: 26px; }
   .modal { max-height: 92dvh; padding: 12px 16px; }
 }
+
+/* Nút đặt chéo cho điện thoại: ĐÁNH cao và to hơn, NHẢY ở hàng dưới */
+@media (max-width: 767px), (orientation: landscape) and (max-height: 560px) {
+  .touch-action-row { gap: 6px; align-items: flex-end; }
+  #touch-controls .t-action { --t-btn-size: 92px; margin-bottom: 90px; }
+}
+@media (orientation: portrait) and (max-width: 767px) {
+  #rotate-hint { bottom: max(260px, calc(env(safe-area-inset-bottom) + 240px)); }
+}
