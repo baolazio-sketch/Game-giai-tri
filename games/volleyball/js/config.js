@@ -112,4 +112,4 @@ export const SHOT_PRESETS = {
 
 // Single source of truth for the Colyseus online server URL.
 // When deploying to Render, change ONLY this line (e.g. 'wss://your-service.onrender.com').
-export const COLYSEUS_SERVER_URL = 'ws://localhost:2567';
+export const COLYSEUS_SERVER_URL = 'wss://game-giai-tri.onrender.com';
