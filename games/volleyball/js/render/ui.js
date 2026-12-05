@@ -233,7 +233,7 @@ export function createUiController(initialSettings, handlers) {
       btnStart.disabled = !(p2pRole === 'host' && p2pReady);
       btnStart.textContent = p2pRole === 'guest'
         ? 'ĐANG CHỜ CHỦ PHÒNG...'
-        : (p2pReady ? (is2v2 ? 'BẮT ĐẦU 2vs2!' : 'BẮT ĐẦU TRẬN ĐẤU!') : 'TẠO HOẶC VÀO PHÒNG TRƯỚC');
+        : (p2pReady ? (is2v2 ? 'BẮT ĐẦU 2vs2!' : 'BẮT ĐẦU TRẬN ĐẤU!') : 'BẤM VÀO PHÒNG TRƯỚC');
     } else {
       btnStart.disabled = false;
       btnStart.textContent = 'BẮT ĐẦU TRẬN ĐẤU!';
