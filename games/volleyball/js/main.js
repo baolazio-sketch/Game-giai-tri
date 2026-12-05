@@ -19,6 +19,7 @@ import { createMatchController } from './engine/match.js';
 import { createInputManager } from './engine/input.js';
 import { createAudioManager } from './engine/audio.js';
 import { createOnlineManager } from './engine/online.js';
+import { createGuestInputSender, createHostInputReceiver } from './engine/netSync.js';
 import { loadSettings, saveSettings } from './engine/storage.js';
 import { createSceneRenderer } from './render/renderer.js';
 import { createUiController } from './render/ui.js';
@@ -67,39 +68,17 @@ sceneRenderer.sync(match.state, 0);
 
 let loop = null;
 let ui = null;
-let guestLatestInput = { left: false, right: false, up: false, down: false, action: false, combo: false };
+const guestInputSender = createGuestInputSender();
+const hostInputReceiver = createHostInputReceiver();
 let netSendAcc = 0;
 let pendingNetEvents = [];
 let hostSnapSeq = 0;
 let lastRemoteSnapSeq = -1;
-let lastGuestInputMask = -1;
 let guestInputKeepaliveAcc = 0;
 let guestHudAcc = 0;
 
 function r2(v) {
   return Math.round((Number(v) || 0) * 100) / 100;
-}
-
-function packInputMask(inp) {
-  return (inp.left ? 1 : 0) |
-    (inp.right ? 2 : 0) |
-    (inp.up ? 4 : 0) |
-    (inp.down ? 8 : 0) |
-    (inp.action ? 16 : 0) |
-    (inp.combo ? 32 : 0);
-}
-
-function unpackInputMask(m) {
-  if (m && typeof m === 'object') return m;
-  const n = Number(m) || 0;
-  return {
-    left: Boolean(n & 1),
-    right: Boolean(n & 2),
-    up: Boolean(n & 4),
-    down: Boolean(n & 8),
-    action: Boolean(n & 16),
-    combo: Boolean(n & 32)
-  };
 }
 
 function packPlayer(p) {
@@ -266,9 +245,7 @@ const online = createOnlineManager({
     if (ui) ui.syncGuestLoadout(patch);
   },
   onGuestInput(inp) {
-    if (typeof inp === 'number' || (inp && typeof inp === 'object')) {
-      guestLatestInput = unpackInputMask(inp);
-    }
+    hostInputReceiver.receive(inp);
   },
   onHostWelcome(loadout) {
     if (loadout) {
@@ -280,7 +257,9 @@ const online = createOnlineManager({
     audio.unlock();
     sceneRenderer.clearVfx();
     lastRemoteSnapSeq = -1;
-    lastGuestInputMask = -1;
+    guestInputSender.reset();
+    hostInputReceiver.reset();
+    guestInputKeepaliveAcc = 0;
     guestHudAcc = 0;
     match.startMatch({ ...loadout, mode: loadout?.mode === 'p2p2v2' ? 'p2p2v2' : 'p2p' });
     audio.setTheme(getArenaById(loadout.arenaId).bgmTheme);
@@ -336,7 +315,9 @@ ui = createUiController(initialSettings, {
     });
     sceneRenderer.clearVfx();
     hostSnapSeq = 0;
-    guestLatestInput = { left: false, right: false, up: false, down: false, action: false, combo: false };
+    guestInputSender.reset();
+    hostInputReceiver.reset();
+    guestInputKeepaliveAcc = 0;
     pendingNetEvents = [];
     const concreteArenaId = resolveConcreteArenaId(cfg.arenaId, match.state.arenaId);
     match.startMatch({ ...cfg, arenaId: concreteArenaId });
@@ -499,6 +480,9 @@ ui = createUiController(initialSettings, {
     ui.closeSettings();
     sceneRenderer.clearVfx();
     hostSnapSeq = 0;
+    guestInputSender.reset();
+    hostInputReceiver.reset();
+    guestInputKeepaliveAcc = 0;
     if (ui.getCurrentSettings().arenaId === 'random') {
       const nextArena = resolveConcreteArenaId('random', match.state.arenaId);
       match.setLoadout({ arenaId: nextArena });
@@ -632,24 +616,24 @@ loop = createGameLoop({
       energy: localEnergy
     });
 
-    // Guest: run smooth 120Hz local prediction + send compact input bitmask ONLY on change (or 10Hz keepalive)
+    // Guest: run smooth 120Hz local prediction + send press-counted input {m,j,a,c,seq} on change/edge (or 10Hz keepalive)
     if (isGuestRole) {
       const { p1 } = input.readInputs('ai');
       stepGuestPrediction(match.state, p1, dt);
       guestHudAcc += dt;
       guestInputKeepaliveAcc += dt;
-      const mask = packInputMask(p1);
-      if (mask !== lastGuestInputMask || guestInputKeepaliveAcc >= 0.1) {
-        lastGuestInputMask = mask;
+      const packet = guestInputSender.sample(p1, guestInputKeepaliveAcc >= 0.1);
+      if (packet) {
         guestInputKeepaliveAcc = 0;
-        online.sendGuestInput(mask);
+        online.sendGuestInput(packet);
       }
       return;
     }
 
     const { p1, p2 } = input.readInputs(match.state.mode);
-    const effectiveP2 = (match.state.mode === 'p2p') ? guestLatestInput : p2;
-    const effectiveP1b = (match.state.mode === 'p2p2v2') ? guestLatestInput : undefined;
+    const remoteGuestInput = isOnlineMatch ? hostInputReceiver.consumeTick() : null;
+    const effectiveP2 = (match.state.mode === 'p2p') ? remoteGuestInput : p2;
+    const effectiveP1b = (match.state.mode === 'p2p2v2') ? remoteGuestInput : undefined;
     const { events } = match.step(dt, p1, effectiveP2, effectiveP1b);
     hudSyncAcc += dt;
 
