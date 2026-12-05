@@ -1,26 +1,11 @@
 import { Room } from '@colyseus/core';
-import { FIXED_DT, MAX_FRAME_DT, WIN_SCORE_OPTIONS } from '../games/volleyball/js/config.js';
+import { FIXED_DT, MAX_FRAME_DT, WIN_SCORE_OPTIONS, FIXED_ROOM_CODE } from '../games/volleyball/js/config.js';
 import { createMatchController } from '../games/volleyball/js/engine/match.js';
 import { createInputReceiver } from '../games/volleyball/js/engine/netSync.js';
 import { VolleyballState } from './VolleyballState.js';
 
 // Số giây giữ chỗ khi một người rớt mạng (vd: chuyển sang Zalo để gửi mã phòng)
 const RECONNECT_SECONDS = 60;
-
-const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-function generateRoomCode(existingCodes) {
-  for (let attempt = 0; attempt < 120; attempt++) {
-    let code = '';
-    for (let i = 0; i < 6; i++) {
-      code += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
-    }
-    if (!existingCodes.has(code)) {
-      return code;
-    }
-  }
-  return ('V' + Date.now().toString(36).toUpperCase()).slice(-6);
-}
 
 function copyPlayerToSchema(schemaP, physP) {
   if (!schemaP || !physP) return;
@@ -38,7 +23,11 @@ export class VolleyballRoom extends Room {
   static activeRoomCodes = new Set();
 
   onCreate(options = {}) {
-    const code = generateRoomCode(VolleyballRoom.activeRoomCodes);
+    // Chỉ cho phép một phòng cố định tại một thời điểm
+    const code = FIXED_ROOM_CODE;
+    if (VolleyballRoom.activeRoomCodes.has(code)) {
+      throw new Error('room_exists');
+    }
     VolleyballRoom.activeRoomCodes.add(code);
     this.roomId = code;
     this.maxClients = 2;
