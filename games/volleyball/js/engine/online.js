@@ -181,15 +181,51 @@ export function createOnlineManager(callbacks = {}, options = {}) {
       emitStatus(`⚠️ Lỗi kết nối phòng: ${message || 'không xác định'}`, false);
     });
 
-    nextRoom.onLeave(() => {
+    nextRoom.onLeave((code) => {
       if (myToken !== sessionToken) return;
+      // 4000/1000 = rời phòng chủ động; mã khác = rớt mạng, thử nối lại
+      if (code !== 4000 && code !== 1000 && nextRoom.reconnectionToken) {
+        tryReconnect(nextRoom.reconnectionToken, myToken);
+        return;
+      }
+      handleRoomLost();
+    });
+
+    function handleRoomLost() {
       const hadConnection = connected || role !== null;
       resetLocalState();
       if (hadConnection) {
         emitStatus('⚠️ Đã rời phòng.', false);
         if (callbacks.onDisconnect) callbacks.onDisconnect('room_left');
       }
-    });
+    }
+
+    async function tryReconnect(token, tokenSession) {
+      clearPingTimer();
+      room = null;
+      emitStatus('⏳ Mất kết nối, đang nối lại...', false);
+      const deadline = Date.now() + 60000;
+      let attempts = 0;
+      // Luôn thử ít nhất 3 lần, vì iOS đóng băng đồng hồ khi chạy nền
+      while (attempts < 3 || Date.now() < deadline) {
+        attempts += 1;
+        await new Promise((r) => setTimeout(r, 1500));
+        if (tokenSession !== sessionToken) return;
+        try {
+          const again = await getClient().reconnect(token);
+          if (tokenSession !== sessionToken) {
+            try { await again.leave(); } catch (_) {}
+            return;
+          }
+          room = again;
+          attachRoom(again, tokenSession);
+          requestWakeLock();
+          emitStatus(`✅ Đã nối lại phòng ${roomCode}.`, role === 'host' && connected);
+          return;
+        } catch (_) {}
+      }
+      if (tokenSession === sessionToken) handleRoomLost();
+    }
 
     startPingLoop(nextRoom, myToken);
   }
