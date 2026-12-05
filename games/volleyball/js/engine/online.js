@@ -1,4 +1,4 @@
-import { COLYSEUS_SERVER_URL } from '../config.js';
+import { COLYSEUS_SERVER_URL, FIXED_ROOM_CODE } from '../config.js';
 
 export function createOnlineManager(callbacks = {}, options = {}) {
   const serverUrl = options.serverUrl || COLYSEUS_SERVER_URL;
@@ -14,6 +14,8 @@ export function createOnlineManager(callbacks = {}, options = {}) {
   let roomMode = 'p2p'; // 'p2p' | 'p2p2v2'
   let connected = false;
   let guestCharCache = 'blaze';
+  let lastError = '';
+  let entering = false;
   let sessionToken = 0;
   let pingTimer = 0;
   let wakeLock = null;
@@ -263,6 +265,7 @@ export function createOnlineManager(callbacks = {}, options = {}) {
       emitStatus(`✅ Mã phòng ${modeTag}: ${roomCode} — Đang chờ bạn bè vào...`, false);
       return created;
     } catch (err) {
+      lastError = String(err && err.message ? err.message : '');
       if (myToken === sessionToken) {
         resetLocalState();
         emitStatus(`❌ Không thể kết nối máy chủ Colyseus (${serverUrl}). Hãy kiểm tra máy chủ đã bật chưa.`, false);
@@ -328,6 +331,7 @@ export function createOnlineManager(callbacks = {}, options = {}) {
       if (myToken === sessionToken) {
         resetLocalState();
         const msg = String(err && err.message ? err.message : '');
+        lastError = msg;
         if (/not found|locked/i.test(msg)) {
           emitStatus(`❌ Không tìm thấy phòng ${clean}. Hãy kiểm tra lại mã phòng hoặc tạo phòng mới.`, false);
         } else {
@@ -335,6 +339,31 @@ export function createOnlineManager(callbacks = {}, options = {}) {
         }
       }
       return null;
+    }
+  }
+
+  // Vào phòng cố định: có phòng thì vào, chưa có thì tạo (người vào trước làm chủ phòng)
+  async function enterRoom(loadout = {}, guestCharId, mode = 'p2p') {
+    if (entering) return null;
+    entering = true;
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        lastError = '';
+        const joined = await joinRoom(FIXED_ROOM_CODE, guestCharId, mode);
+        if (joined) return joined;
+        if (/locked|full/i.test(lastError)) {
+          emitStatus(`⚠️ Phòng ${FIXED_ROOM_CODE} đang đủ người. Chờ khoảng 1 phút rồi thử lại.`, false);
+          return null;
+        }
+        const created = await createRoom({ ...loadout, mode });
+        if (created) return created;
+        // Hai người bấm cùng lúc: chờ một chút rồi vào lại
+        if (!/room_exists/.test(lastError)) return null;
+        await new Promise((r) => setTimeout(r, 800));
+      }
+      return null;
+    } finally {
+      entering = false;
     }
   }
 
@@ -404,6 +433,7 @@ export function createOnlineManager(callbacks = {}, options = {}) {
   return {
     createRoom,
     joinRoom,
+    enterRoom,
     sendInput,
     sendGuestChar,
     sendHostLoadout,
